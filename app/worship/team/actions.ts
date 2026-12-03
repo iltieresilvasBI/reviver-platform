@@ -7,7 +7,7 @@ import {getAccessContext} from "@/lib/auth";
 const roles=["cantor_principal","backing_vocal","violao","guitarra","baixo","bateria","teclado","tecnico_som","iluminacao"] as const;
 const groups=["A","B","C","D"];
 
-function returnWith(message:string){
+function returnWith(message:string):never{
   redirect("/worship/team?message="+encodeURIComponent(message));
 }
 
