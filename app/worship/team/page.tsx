@@ -3,7 +3,8 @@ import {AppShell} from "@/components/app-shell";
 import {SubmitButton} from "@/components/submit-button";
 import {getAccessContext} from "@/lib/auth";
 import {createWorshipMember,decideWorship} from "../actions";
-import {addManualBackup,removeManualBackup,saveTeamMember} from "./actions";
+import {removeManualBackup,saveTeamMember} from "./actions";
+import {BackupPicker} from "./backup-picker";
 
 const roles=[
   ["cantor_principal","Cantor principal"],["backing_vocal","Backing vocal"],
@@ -117,16 +118,15 @@ export default async function WorshipTeamPage({searchParams}:{
                 <form action={removeManualBackup}><input type="hidden" name="primaryMembershipId" value={member.membership_id}/><input type="hidden" name="backupMembershipId" value={b.backup_membership_id}/><input type="hidden" name="role" value={b.role}/><SubmitButton className="button" pendingText="A remover…">Remover</SubmitButton></form>
               </div>;
             })}</div>
-            {memberRoles.length>0&&<form action={addManualBackup} className="form-grid" style={{marginTop:16}}>
-              <input type="hidden" name="primaryMembershipId" value={member.membership_id}/>
-              <div className="grid grid-3">
-                <div className="field"><label>Função</label><select name="role" required>{memberRoles.filter(r=>roles.some(([id])=>id===r)).map(r=><option value={r} key={r}>{labelRole(r)}</option>)}</select></div>
-                <div className="field"><label>Backup</label><select name="backupMembershipId" required defaultValue=""><option value="" disabled>Selecionar</option>{active.filter((p:any)=>p.membership_id!==member.membership_id&&memberRoles.some(r=>(profileById.get(p.membership_id)?.roles??[]).includes(r))).map((p:any)=><option value={p.membership_id} key={p.membership_id}>{p.display_name||p.email}</option>)}</select></div>
-                <div className="field"><label>Prioridade</label><select name="priority"><option value="1">1.º backup</option><option value="2">2.º backup</option><option value="3">3.º backup</option><option value="4">4.º backup</option><option value="5">5.º backup</option></select></div>
-              </div>
-              <p className="muted small">O backup tem de estar ativo e possuir a função escolhida. A disponibilidade é verificada no momento da substituição.</p>
-              <SubmitButton className="button" pendingText="A atribuir…">+ Atribuir backup</SubmitButton>
-            </form>}
+            {memberRoles.length>0&&<BackupPicker
+              primaryId={member.membership_id}
+              roles={roles.filter(([id])=>memberRoles.includes(id)).map(([id,label])=>({id,label}))}
+              candidates={active.map((p:any)=>({
+                id:p.membership_id,
+                name:String(p.display_name||p.email),
+                roles:profileById.get(p.membership_id)?.roles??[]
+              }))}
+            />}
           </details>;
         })}
       </div>
