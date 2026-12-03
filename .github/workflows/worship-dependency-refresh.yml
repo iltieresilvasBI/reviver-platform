@@ -1,0 +1,40 @@
+name: Refresh Louvor Dependency Lockfile
+
+on:
+  push:
+    branches:
+      - feature/worship-louveapp-flow-20261203
+    paths:
+      - package.json
+      - .github/workflows/worship-dependency-refresh.yml
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lockfile:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/worship-louveapp-flow-20261203
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Regenerate lockfile without installing/running package scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit
+      - name: Check patched dependency versions
+        run: |
+          node -e 'const p=require("./package-lock.json").packages;for(const [k,min] of [["glob","14.0.6"],["minimatch","11.0.10"],["ws","8.23.0"],["terser","5.51.3"]]){const v=p["node_modules/"+k]?.version; if(v!==min)throw new Error(k+": "+v+" expected "+min);console.log(k,v)}'
+      - name: Commit only the updated lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(security): regenerate dependency lockfile with patched versions"
+            git push origin HEAD:feature/worship-louveapp-flow-20261203
+          fi
