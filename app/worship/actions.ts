@@ -20,10 +20,12 @@ export async function createWorshipMember(formData:FormData){
   const email=String(formData.get("email")??"").trim();
   const role=String(formData.get("role")??"member");
   const groupCode=String(formData.get("groupCode")??"").trim()||null;
-  const roles=csvRoles(String(formData.get("roles")??""));
+  const roles=formData.getAll("roles").flatMap(value=>csvRoles(String(value)));
   const notes=String(formData.get("notes")??"").trim()||null;
+  const allowedRoles=["cantor_principal","backing_vocal","violao","guitarra","baixo","bateria","teclado","tecnico_som","iluminacao"];
+  if(!roles.every(value=>allowedRoles.includes(value))||!([null,"A","B","C","D"].includes(groupCode))) redirect("/worship/team?message="+encodeURIComponent("Grupo ou funções inválidos."));
   const {data,error}=await supabase.rpc("create_worship_member_by_email",{p_email:email,p_role:role});
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  if(error) redirect("/worship/team?message="+encodeURIComponent(error.message));
   const membershipId=(data as any)?.id;
   if(membershipId){
     const {error:profileError}=await supabase.from("worship_member_profiles").upsert({
@@ -34,10 +36,11 @@ export async function createWorshipMember(formData:FormData){
       active:true,
       updated_at:new Date().toISOString()
     },{onConflict:"membership_id"});
-    if(profileError) redirect("/worship?message="+encodeURIComponent(profileError.message));
+    if(profileError) redirect("/worship/team?message="+encodeURIComponent(profileError.message));
   }
+  revalidatePath("/worship/team");
   revalidatePath("/worship");
-  redirect("/worship?message="+encodeURIComponent("Membro criado e ativado no Ministério de Louvor."));
+  redirect("/worship/team?message="+encodeURIComponent("Membro criado e ativado no Ministério de Louvor."));
 }
 export async function decideWorship(formData:FormData){
   const supabase=await createClient();
