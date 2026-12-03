@@ -37,7 +37,7 @@ async function recordEvent(input:{
     processing_status:input.processingStatus,
     error_message:input.errorMessage??null,
     processed_at:input.processingStatus==="received"?null:new Date().toISOString()
-  },{onConflict:"event_hash",ignoreDuplicates:true});
+  },{onConflict:"event_hash"});
 }
 
 async function applyStatus(status:any,rawHash:string,index:number){
@@ -47,6 +47,10 @@ async function applyStatus(status:any,rawHash:string,index:number){
   if(!messageId||!["sent","delivered","read","failed"].includes(incoming)) return;
 
   const eventHash=whatsappWebhookEventHash(rawHash+":status:"+index+":"+messageId+":"+incoming);
+  // Meta retries the same delivery. Do not apply a processed event twice.
+  const {data:alreadyProcessed}=await admin.from("worship_whatsapp_events")
+    .select("processing_status").eq("event_hash",eventHash).maybeSingle();
+  if(alreadyProcessed?.processing_status==="processed") return;
   const {data:row}=await admin.from("worship_whatsapp_messages")
     .select("id,status")
     .eq("meta_message_id",messageId)
@@ -92,6 +96,10 @@ async function applyInbound(message:any,rawHash:string,index:number){
   const senderPhone=String(message?.from??"").replace(/\D/g,"");
   const action=normalizeAction(message);
   const eventHash=whatsappWebhookEventHash(rawHash+":message:"+index+":"+metaMessageId+":"+action);
+  // Duplicate webhook POSTs must not trigger the same confirmation or backup action twice.
+  const {data:alreadyProcessed}=await admin.from("worship_whatsapp_events")
+    .select("processing_status").eq("event_hash",eventHash).maybeSingle();
+  if(alreadyProcessed?.processing_status==="processed") return;
 
   if(!action){
     await recordEvent({
