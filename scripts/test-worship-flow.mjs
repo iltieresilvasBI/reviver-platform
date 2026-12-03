@@ -18,6 +18,7 @@ for(const route of routes){
 const main=read("app/worship/page.tsx");
 const team=read("app/worship/team/page.tsx");
 const teamActions=read("app/worship/team/actions.ts");
+const backupPicker=read("app/worship/team/backup-picker.tsx");
 const shell=read("components/app-shell.tsx");
 const subs=read("app/worship/substitutions/page.tsx");
 const wizard=read("app/worship/schedules/new/page.tsx");
@@ -40,7 +41,7 @@ const contracts=[
   [team,'action={decideWorship}',"Leadership membership actions exist"],
   [team,'action={createWorshipMember}',"Leaders can add existing portal members"],
   [team,'action={saveTeamMember}',"Leaders can organise groups and roles"],
-  [team,'action={addManualBackup}',"Leaders can assign personal backups"],
+  [backupPicker,'action={addManualBackup}',"Leaders can assign personal backups"],
   [team,'action={removeManualBackup}',"Leaders can remove personal backups"],
   [teamActions,'export async function saveTeamMember',"Profile assignment has server handler"],
   [teamActions,'export async function addManualBackup',"Backup assignment has server handler"],
@@ -79,7 +80,7 @@ check(!main.includes("Configurar escala</h2>"),"Duplicate inline schedule editor
 check(team.includes("Integrantes e backups"),"Manager can administer members in dedicated screen");
 check(!main.includes("Gerir integrantes"),"Member management is no longer duplicated on dashboard");
 check(!wizard.includes('href={tabHref(schedule?.id,id)}') || wizard.includes('!schedule&&id!=="details"'),"Wizard tab guards missing");
-for(const [name,s] of [["main",main],["team",team],["subs",subs],["wizard",wizard],["share",share]]){
+for(const [name,s] of [["main",main],["team",team],["backupPicker",backupPicker],["subs",subs],["wizard",wizard],["share",share]]){
   check(!/<button(?:\s[^>]*)?\/>/.test(s),"Unexpected empty button in "+name);
 }
 console.log("PASS: "+routes.length+" internal routes, "+contracts.length+" journey/action contracts and anti-redundancy checks");
