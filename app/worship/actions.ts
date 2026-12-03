@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getAccessContext } from "@/lib/auth";
 
 export async function requestWorshipAccess(){
   const supabase=await createClient();
@@ -16,12 +17,15 @@ export async function acceptWorshipInvite(){
   revalidatePath("/worship"); redirect("/worship?message=Convite aceite.");
 }
 export async function createWorshipMember(formData:FormData){
-  const supabase=await createClient();
+  const context=await getAccessContext();
+  if(!context.isAdmin&&!context.isWorshipLeader) redirect("/worship?message="+encodeURIComponent("Apenas líderes podem adicionar integrantes."));
+  const supabase=context.supabase;
   const email=String(formData.get("email")??"").trim();
   const role=String(formData.get("role")??"member");
   const groupCode=String(formData.get("groupCode")??"").trim()||null;
   const roles=formData.getAll("roles").flatMap(value=>csvRoles(String(value)));
   const notes=String(formData.get("notes")??"").trim()||null;
+  if(role==="leader"&&!context.isAdmin) redirect("/worship/team?message="+encodeURIComponent("Só um administrador pode conceder acesso de gestor."));
   const allowedRoles=["cantor_principal","backing_vocal","violao","guitarra","baixo","bateria","teclado","tecnico_som","iluminacao"];
   if(!roles.every(value=>allowedRoles.includes(value))||!([null,"A","B","C","D"].includes(groupCode))) redirect("/worship/team?message="+encodeURIComponent("Grupo ou funções inválidos."));
   const {data,error}=await supabase.rpc("create_worship_member_by_email",{p_email:email,p_role:role});
