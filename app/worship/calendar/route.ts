@@ -13,7 +13,8 @@ function icsDate(value:string){
   return new Date(value).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
 }
 
-export async function GET(){
+export async function GET(request:Request){
+  const selectedScheduleId=new URL(request.url).searchParams.get("schedule");
   const supabase=await createClient();
   const {data:claims}=await supabase.auth.getClaims();
   const uid=claims?.claims?.sub;
@@ -38,8 +39,11 @@ export async function GET(){
   if(assignmentError) return new NextResponse(assignmentError.message,{status:500});
 
   const scheduleIds=[...new Set((assignments??[]).map((a:any)=>a.schedule_id))];
+  // Export only a schedule belonging to the signed-in member when explicitly selected.
+  if(selectedScheduleId&&!scheduleIds.includes(selectedScheduleId)) return new NextResponse("Forbidden",{status:403});
+  const visibleScheduleIds=selectedScheduleId?[selectedScheduleId]:scheduleIds;
   const {data:schedules,error:scheduleError}=scheduleIds.length
-    ?await supabase.from("worship_schedules").select("id,title,service_type,starts_at,call_time,group_code,status,notes").in("id",scheduleIds).neq("status","cancelled").order("starts_at")
+    ?await supabase.from("worship_schedules").select("id,title,service_type,starts_at,call_time,group_code,status,notes,publication_state").in("id",visibleScheduleIds).eq("publication_state","published").neq("status","cancelled").order("starts_at")
     :{data:[] as any[],error:null};
   if(scheduleError) return new NextResponse(scheduleError.message,{status:500});
 
@@ -49,8 +53,9 @@ export async function GET(){
     .order("starts_at");
   if(rehearsalError) return new NextResponse(rehearsalError.message,{status:500});
 
-  const ownScheduleIds=new Set(scheduleIds);
-  const visibleRehearsals=(rehearsals??[]).filter((r:any)=>!r.schedule_id||ownScheduleIds.has(r.schedule_id));
+  const ownScheduleIds=new Set((schedules??[]).map((s:any)=>s.id));
+  if(selectedScheduleId&&!ownScheduleIds.has(selectedScheduleId)) return new NextResponse("Not Found",{status:404});
+  const visibleRehearsals=(rehearsals??[]).filter((r:any)=>selectedScheduleId?r.schedule_id===selectedScheduleId:(!r.schedule_id||ownScheduleIds.has(r.schedule_id)));
   const rolesBySchedule=new Map<string,string[]>();
   for(const assignment of assignments??[]){
     const roles=rolesBySchedule.get(assignment.schedule_id)??[];
@@ -105,7 +110,7 @@ export async function GET(){
     status:200,
     headers:{
       "Content-Type":"text/calendar; charset=utf-8",
-      "Content-Disposition":"attachment; filename=reviver-louvor.ics",
+      "Content-Disposition":"attachment; filename="+(selectedScheduleId?"reviver-escala.ics":"reviver-louvor.ics"),
       "Cache-Control":"private, no-store"
     }
   });

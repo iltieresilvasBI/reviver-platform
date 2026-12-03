@@ -20,7 +20,7 @@ export async function requestAutomaticSubstitution(formData:FormData){
 
   const {data:assignment,error:assignmentError}=await supabase
     .from("worship_schedule_members")
-    .select("id,schedule_id,membership_id,role,worship_schedules!inner(starts_at,status)")
+    .select("id,schedule_id,membership_id,role,worship_schedules!inner(starts_at,status,publication_state)")
     .eq("id",assignmentId)
     .maybeSingle();
   if(assignmentError||!assignment) redirect("/worship/substitutions?message="+encodeURIComponent(assignmentError?.message??"Escala não encontrada."));
@@ -41,7 +41,8 @@ export async function requestAutomaticSubstitution(formData:FormData){
   }).select("id").single();
   if(reqError||!req) redirect("/worship/substitutions?message="+encodeURIComponent(reqError?.message??"Não foi possível criar o pedido."));
 
-  const schedule=(assignment as any).worship_schedules;
+  const schedule=Array.isArray((assignment as any).worship_schedules)?(assignment as any).worship_schedules[0]:(assignment as any).worship_schedules;
+  if(!schedule||schedule.status==="cancelled"||schedule.status==="completed"||schedule.publication_state!=="published"||new Date(schedule.starts_at)<=new Date()) redirect("/worship/substitutions?message="+encodeURIComponent("Só é possível pedir substituição em escalas futuras e publicadas."));
   const day=lisbonDate(schedule.starts_at);
   const [{data:pool},{data:profiles},{data:unavailability},{data:alreadyAssigned}]=await Promise.all([
     supabase.from("worship_member_backup_pool")

@@ -6,6 +6,8 @@ on:
       - 'app/worship/**'
       - 'scripts/test-worship-flow.mjs'
       - 'scripts/audit-worship-buttons.mjs'
+      - 'scripts/test-worship-louveapp-flow.mjs'
+      - 'app/api/integrations/whatsapp/webhook/route.ts'
       - 'components/app-shell.tsx'
       - 'app/globals.css'
       - 'package.json'
@@ -33,12 +35,17 @@ jobs:
       - name: Check dependency security
         run: npm audit --audit-level=high
       - name: Worship role journey and button contract tests
+        if: ${{ !cancelled() }}
         run: |
           node scripts/test-worship-flow.mjs
           node scripts/audit-worship-buttons.mjs
+          node scripts/test-worship-louveapp-flow.mjs
       - name: TypeScript validation
+        if: ${{ !cancelled() }}
         run: npm run typecheck
       - name: Next.js build
+        if: ${{ !cancelled() }}
         run: npm run build
       - name: Cloudflare compatibility build
+        if: ${{ !cancelled() }}
         run: npm run cf:build

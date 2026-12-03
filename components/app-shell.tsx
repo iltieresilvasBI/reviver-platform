@@ -19,15 +19,14 @@ const worshipMemberNav=[
   ["Meu Louvor","/worship"],
   ["Trocas","/worship/substitutions"],
   ["Músicas","/worship/repertoire"],
-  ["Contacto","/worship/share"],
 ];
 
 const worshipLeaderNav=[
   ["Gestão do Louvor","/worship"],
   ["Nova escala","/worship/schedules/new"],
+  ["Equipa e grupos","/worship/team"],
   ["Repertório","/worship/repertoire"],
   ["Trocas","/worship/substitutions"],
-  ["Comunicação","/worship/share"],
 ];
 
 export function AppShell({title,eyebrow="REVIVER PLATFORM",active,email,variant="default",children}:Props){
