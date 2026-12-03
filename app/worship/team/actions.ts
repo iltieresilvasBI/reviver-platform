@@ -58,6 +58,12 @@ export async function addManualBackup(formData:FormData){
   if(memberError||profileError) returnWith("Não foi possível verificar os integrantes.");
   if((memberships??[]).length!==2||memberships?.some((m:any)=>m.status!=="active")) returnWith("Os dois integrantes têm de estar ativos.");
   if((profiles??[]).length!==2||profiles?.some((p:any)=>!p.active||!(p.roles??[]).includes(role))) returnWith("Os dois integrantes precisam ter a função selecionada.");
+  const {data:priorityTaken,error:priorityError}=await supabase.from("worship_member_backup_pool")
+    .select("backup_membership_id").eq("primary_membership_id",primaryId).eq("role",role)
+    .eq("priority",priority).eq("active",true).maybeSingle();
+  if(priorityError) returnWith("Não foi possível verificar a prioridade do backup.");
+  if(priorityTaken&&priorityTaken.backup_membership_id!==backupId)
+    returnWith("Essa prioridade já está atribuída a outro backup desta função. Remove ou altera o backup anterior.");
   const {error}=await supabase.from("worship_member_backup_pool").upsert({
     primary_membership_id:primaryId,backup_membership_id:backupId,role,priority,active:true,generated_at:new Date().toISOString()
   },{onConflict:"primary_membership_id,role,backup_membership_id"});
