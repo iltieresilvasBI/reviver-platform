@@ -177,6 +177,8 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
           </article>;
         })}</div>
 
+        <details className="card" style={{marginTop:24}}>
+          <summary style={{cursor:"pointer",padding:"6px 0"}}><strong>Indisponibilidades futuras</strong> <span className="muted small">— opcional, para ajudar a liderança a planear</span></summary>
         <div id="my-availability" className="section-title"><div><p className="eyebrow">DISPONIBILIDADE</p><h2>Quando não posso servir</h2></div><span className="muted small">A liderança verá conflito ao montar a escala.</span></div>
         <div className="grid grid-2">
           <form action={createWorshipUnavailability} className="card form-grid">
@@ -196,11 +198,8 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
           </div>
         </div>
 
-        <div id="rehearsals" className="section-title"><div><p className="eyebrow">ENSAIOS</p><h2>Próximos encontros</h2></div></div>
-        <div className="grid grid-3">{relevantRehearsals.length===0?<div className="empty">Nenhum ensaio futuro publicado.</div>:relevantRehearsals.map((r:any)=><article className="card" key={r.id}><span className="pill gold">ensaio</span><h3>{r.title}</h3><p className="muted">{new Date(r.starts_at).toLocaleString("pt-PT")}{r.location?" · "+r.location:""}</p>{r.notes&&<p>{r.notes}</p>}</article>)}</div>
 
-        <div className="section-title"><div><p className="eyebrow">AVISOS</p><h2>Informações da liderança</h2></div></div>
-        <div className="list">{(items??[]).length===0?<div className="empty">Nenhum aviso publicado.</div>:(items??[]).map((item:any)=><article className="list-row" key={item.id}><div><span className="pill">{item.item_type}</span><h3 style={{marginTop:8}}>{item.title}</h3><span className="muted small">{item.body}</span></div>{item.external_url&&<a className="button" href={item.external_url} target="_blank" rel="noreferrer">Abrir</a>}</article>)}</div>
+        </details>
       </div>
     </AppShell>;
   }
