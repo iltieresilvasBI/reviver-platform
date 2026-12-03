@@ -201,14 +201,23 @@ export async function updateWorshipPublication(formData:FormData){
   const scheduleId=String(formData.get("scheduleId")??"");
   const action=String(formData.get("publicationAction")??"");
   if(!["draft","approve","publish"].includes(action)) redirect("/worship?message="+encodeURIComponent("Ação de publicação inválida."));
+  if(!scheduleId) redirect("/worship?message="+encodeURIComponent("Escala inválida."));
+  if(action==="publish"){
+    const [{count:participantCount,error:participantError},{count:songCount,error:songError}]=await Promise.all([
+      supabase.from("worship_schedule_members").select("id",{count:"exact",head:true}).eq("schedule_id",scheduleId),
+      supabase.from("worship_schedule_songs").select("id",{count:"exact",head:true}).eq("schedule_id",scheduleId)
+    ]);
+    if(participantError||songError) redirect("/worship?message="+encodeURIComponent("Não foi possível verificar a equipa e o repertório."));
+    if(!participantCount||!songCount) redirect("/worship?message="+encodeURIComponent("A escala precisa de pelo menos um participante e uma música antes da publicação."));
+  }
   const now=new Date().toISOString();
   const patch=action==="draft"
     ?{publication_state:"draft",approved_at:null,published_at:null}
     :action==="approve"
       ?{publication_state:"approved",approved_at:now,published_at:null}
       :{publication_state:"published",approved_at:now,published_at:now};
-  const {error}=await supabase.from("worship_schedules").update({...patch,updated_at:now}).eq("id",scheduleId);
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  const {data:updated,error}=await supabase.from("worship_schedules").update({...patch,updated_at:now}).eq("id",scheduleId).select("id").maybeSingle();
+  if(error||!updated) redirect("/worship?message="+encodeURIComponent(error?.message??"Sem permissão para alterar esta escala."));
   revalidatePath("/worship");
 }
 
