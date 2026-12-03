@@ -82,7 +82,7 @@ export default async function WorshipTeamPage({searchParams}:{
             <div className="field"><label htmlFor="new-member-group">Grupo</label><select id="new-member-group" name="groupCode"><option value="">Sem grupo (instrumentista)</option>{groups.map(g=><option key={g} value={g}>Grupo {g}</option>)}</select></div>
             <div className="field"><label htmlFor="new-member-role">Acesso</label><select id="new-member-role" name="role"><option value="member">Integrante — consulta e trocas</option>{ctx.isAdmin&&<option value="leader">Gestor — pode editar</option>}</select></div>
           </div>
-          <div className="field"><label htmlFor="new-member-roles">Funções</label><p className="muted small">Seleciona uma ou várias funções. Para várias, separa por vírgula.</p><input id="new-member-roles" name="roles" placeholder="backing_vocal, teclado"/></div>
+          <fieldset className="card"><legend>Funções deste integrante</legend><div className="grid grid-3">{roles.map(([id,label])=><label className="button-row" key={id}><input type="checkbox" name="roles" value={id}/> {label}</label>)}</div></fieldset>
           <SubmitButton className="button primary" pendingText="A adicionar…">Adicionar à equipa</SubmitButton>
         </form>
       </details>
