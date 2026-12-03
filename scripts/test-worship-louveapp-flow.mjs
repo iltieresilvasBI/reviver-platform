@@ -8,6 +8,7 @@ const swaps=source("app/worship/substitutions/page.tsx");
 const swapActions=source("app/worship/substitutions/actions.ts");
 const calendar=source("app/worship/calendar/route.ts");
 const webhook=source("app/api/integrations/whatsapp/webhook/route.ts");
+const actions=source("app/worship/actions.ts");
 const send=source("lib/whatsapp.ts");
 const assertHas=(text,part,label)=>assert.ok(text.includes(part),label);
 
@@ -18,6 +19,8 @@ assertHas(wizard,'step==="run-sheet"',"Run sheet is a separate step");
 assertHas(wizard,'publicationAction" value="approve"',"Approve is explicit");
 assertHas(wizard,'publicationAction" value="publish"',"Publish is explicit");
 assertHas(wizard,'disabled={participantCount===0||songCount===0}',"Cannot publish empty participant or song set via wizard");
+assertHas(actions,'if(!participantCount||!songCount)',"Server rejects incomplete publication even if UI is bypassed");
+assertHas(actions,'if(error||!updated)',"Server checks update permissions and existence");
 assertHas(wizard,'publication_state==="published"&&<form action={sendScheduleWhatsApp}',"Meta sends are gated on publication");
 assertHas(wizard,'!whatsappIntegration.configured',"Meta disabled until configured");
 assertHas(home,'schedule.publication_state==="published"&&schedule.status!=="cancelled"',"Member sees only published active schedules");
@@ -38,5 +41,5 @@ assertHas(send,'Boolean(pref?.communication_opt_in)',"Outbound sends require exp
 assertHas(send,'dedupe_key:"schedule_published:"',"Outbound schedule messages are deduplicated");
 assertHas(send,'dedupe_key:"substitution_request:"',"Outbound backup messages are deduplicated");
 
-const checks=requiredSteps.length+23;
+const checks=requiredSteps.length+25;
 console.log("PASS: "+checks+" Louvor flow contracts. No data created and no WhatsApp messages sent.");
