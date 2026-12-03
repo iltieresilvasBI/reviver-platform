@@ -6,6 +6,8 @@ on:
       - 'app/worship/**'
       - 'scripts/test-worship-flow.mjs'
       - 'scripts/audit-worship-buttons.mjs'
+      - 'scripts/test-worship-louveapp-flow.mjs'
+      - 'app/api/integrations/whatsapp/webhook/route.ts'
       - 'components/app-shell.tsx'
       - 'app/globals.css'
       - 'package.json'
@@ -36,6 +38,7 @@ jobs:
         run: |
           node scripts/test-worship-flow.mjs
           node scripts/audit-worship-buttons.mjs
+          node scripts/test-worship-louveapp-flow.mjs
       - name: TypeScript validation
         run: npm run typecheck
       - name: Next.js build
