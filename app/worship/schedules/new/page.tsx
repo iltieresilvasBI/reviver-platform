@@ -56,7 +56,7 @@ export default async function NewWorshipSchedulePage({
   }
 
   const scheduleId=qs.schedule??"";
-  const step=scheduleId&&["details","participants","songs","run-sheet"].includes(qs.step??"")?(qs.step as string):"details";
+  const step=scheduleId&&["details","participants","songs","run-sheet","review"].includes(qs.step??"")?(qs.step as string):"details";
 
   const {data:schedule}=scheduleId
     ?await ctx.supabase.from("worship_schedules").select("*").eq("id",scheduleId).maybeSingle()
@@ -123,12 +123,13 @@ export default async function NewWorshipSchedulePage({
     </div>
 
     <div className="card" style={{maxWidth:920,margin:"0 auto"}}>
-      <div className="grid grid-4" style={{marginBottom:24}}>
+      <div className="grid grid-5" style={{marginBottom:24}}>
         {[
           ["details","Detalhes","ⓘ"],
           ["participants","Participantes","♟"],
           ["songs","Músicas","♫"],
           ["run-sheet","Roteiro","◷"],
+          ["review","Revisão","✓"],
         ].map(([id,label,icon])=>!schedule&&id!=="details"?<div key={id} className="card muted" aria-disabled="true" style={{textAlign:"center",padding:14,opacity:.45}}><div style={{fontSize:22}}>{icon}</div><strong>{label}</strong><div className="muted small">Crie primeiro a escala</div></div>:<Link
           href={tabHref(schedule?.id,id)}
           key={id}
@@ -211,19 +212,33 @@ export default async function NewWorshipSchedulePage({
       </div>}
 
       {step==="run-sheet"&&schedule&&<div className="form-grid">
-        <p className="eyebrow">ROTEIRO E PUBLICAÇÃO</p>
-        <h2>Rever antes de comunicar</h2>
+        <p className="eyebrow">ROTEIRO</p>
+        <h2>Preparar o culto</h2>
         <div className="grid grid-3">
           <div className="metric"><span>Participantes</span><strong>{participantCount}</strong></div>
           <div className="metric"><span>Músicas</span><strong>{songCount}</strong></div>
           <div className="metric"><span>Tipo</span><strong>{schedule.service_type??"—"}</strong></div>
         </div>
         <Link className="button" href={"/worship/run-sheet/"+schedule.id}>Editar roteiro do culto</Link>
+        <p className="muted small">O roteiro pode ser ajustado posteriormente sem publicar a escala.</p>
+        <Link className="button primary" href={tabHref(schedule.id,"review")}>Continuar para revisão →</Link>
+      </div>}
+
+      {step==="review"&&schedule&&<div className="form-grid">
+        <p className="eyebrow">REVISÃO</p>
+        <h2>Rever e decidir a publicação</h2>
+        <div className="grid grid-3">
+          <div className="metric"><span>Participantes</span><strong>{participantCount}</strong></div>
+          <div className="metric"><span>Músicas</span><strong>{songCount}</strong></div>
+          <div className="metric"><span>Estado</span><strong>{schedule.publication_state==="published"?"Publicada":schedule.publication_state==="approved"?"Aprovada":"Rascunho"}</strong></div>
+        </div>
+        {(participantCount===0||songCount===0)&&<div className="notice warn" role="status">Antes de publicar, revê {participantCount===0?"a equipa":""}{participantCount===0&&songCount===0?" e ":""}{songCount===0?"o repertório":""}. A publicação não envia mensagens automaticamente.</div>}
+        <p className="muted small">Guardar rascunho, aprovar e publicar são operações distintas. Confirmar presença é uma ação posterior dos integrantes.</p>
         <div className="card">
           <p className="eyebrow">FINALIZAR</p>
           <div className="button-row">
             {schedule.publication_state==="draft"&&<form action={updateWorshipPublication}><input type="hidden" name="scheduleId" value={schedule.id}/><input type="hidden" name="publicationAction" value="approve"/><SubmitButton className="button" pendingText="A aprovar…">Aprovar escala</SubmitButton></form>}
-            {schedule.publication_state!=="published"&&<form action={updateWorshipPublication}><input type="hidden" name="scheduleId" value={schedule.id}/><input type="hidden" name="publicationAction" value="publish"/><SubmitButton className="button primary" pendingText="A publicar…">Publicar escala</SubmitButton></form>}
+            {schedule.publication_state!=="published"&&<form action={updateWorshipPublication}><input type="hidden" name="scheduleId" value={schedule.id}/><input type="hidden" name="publicationAction" value="publish"/><SubmitButton className="button primary" disabled={participantCount===0||songCount===0} pendingText="A publicar…">Publicar escala</SubmitButton></form>}
             {schedule.publication_state==="published"&&<form action={sendScheduleWhatsApp}><input type="hidden" name="scheduleId" value={schedule.id}/><SubmitButton className="button primary" pendingText="A enviar pela Meta…" disabled={!whatsappIntegration.configured||participantCount===0}>Enviar WhatsApp pela Meta</SubmitButton></form>}
             <Link className="button" href={"/worship/share?schedule="+schedule.id}>Comunicação e estados</Link>
             {schedule.publication_state==="published"&&<a className="button" href={"https://wa.me/?text="+encodeURIComponent(shareText)} target="_blank" rel="noreferrer">Partilhar no grupo</a>}
