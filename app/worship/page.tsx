@@ -94,7 +94,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
 
   if(!canLead){
     const memberScheduleIds=new Set(myAssignments.map((a:any)=>a.schedule_id));
-    const memberSchedules=upcomingSchedules.filter((schedule:any)=>memberScheduleIds.has(schedule.id));
+    const memberSchedules=upcomingSchedules.filter((schedule:any)=>memberScheduleIds.has(schedule.id)&&schedule.publication_state==="published"&&schedule.status!=="cancelled");
     const memberSongsById=new Map((songs??[]).map((song:any)=>[song.id,song]));
     const memberResponseByAssignment=new Map((responses??[]).map((row:any)=>[row.assignment_id,row]));
     const relevantRehearsals=upcomingRehearsals.filter((r:any)=>!r.schedule_id||memberScheduleIds.has(r.schedule_id));
