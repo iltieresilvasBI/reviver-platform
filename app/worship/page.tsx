@@ -36,7 +36,7 @@ function lisbonDateKey(value:string|Date){
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
-export default async function WorshipPage({searchParams}:{searchParams:Promise<{message?:string;memberGroup?:string;memberRole?:string}>}){
+export default async function WorshipPage({searchParams}:{searchParams:Promise<{message?:string;memberGroup?:string;memberRole?:string;view?:string}>}){
   const qs=await searchParams;
   const ctx=await getAccessContext();
   const {data:network}=await ctx.supabase.from("networks").select("id").eq("slug","worship").single();
@@ -92,7 +92,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
     return (unavailability??[]).filter((u:any)=>u.membership_id===membershipId&&u.starts_on<=date&&u.ends_on>=date);
   };
 
-  if(!canLead){
+  if(!canLead||qs.view==="mine"){
     const memberScheduleIds=new Set(myAssignments.map((a:any)=>a.schedule_id));
     const memberSchedules=upcomingSchedules.filter((schedule:any)=>memberScheduleIds.has(schedule.id)&&schedule.publication_state==="published"&&schedule.status!=="cancelled");
     const memberSongsById=new Map((songs??[]).map((song:any)=>[song.id,song]));
@@ -116,6 +116,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
     return <AppShell title="Meu Louvor" active="/worship" email={ctx.email} variant="worship-member">
       {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
       <div className="member-readonly">
+        {canLead&&<div className="button-row" style={{marginBottom:16}}><Link className="button" href="/worship">← Voltar à gestão</Link></div>}
         <section className="hero-card">
           <p className="eyebrow">ÁREA DO INTEGRANTE</p>
           <h2>As tuas próximas participações.</h2>
@@ -123,7 +124,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
           <div className="button-row" style={{marginTop:18}}>
             <a className="button primary" href="#my-schedules">Ver minhas escalas</a>
             <a className="button" href="/worship/substitutions">Pedir ou aceitar troca</a>
-            <a className="button" href="#my-availability">Indicar indisponibilidade</a>
+            <a className="button" href="/worship/repertoire">Ver repertório</a>
           </div>
         </section>
 
@@ -280,6 +281,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
       <div className="button-row" style={{marginTop:18}}>
         <a className="button primary" href="/worship/schedules/new">+ Nova escala</a>
         <a className="button" href="/worship/repertoire">Gerir músicas</a>
+        <a className="button" href="/worship/team">Equipa e grupos</a>
         <a className="button" href="/worship/substitutions">Trocas</a>
       </div>
     </section>
@@ -307,76 +309,13 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         })}
       </div>
     </section>
-    <details className="card worship-advanced" style={{marginTop:26}}>
-      <summary><strong>Gerir equipa e configurações</strong><span className="muted small">Integrantes, grupos, formação e opções menos frequentes</span></summary>
-      <div className="button-row" style={{margin:"18px 0"}}>
-        <Link className="button" href="/worship/band-rotation">Banda e backups</Link>
-        <Link className="button" href="/worship/rotacao">Grupos vocais</Link>
-        <Link className="button" href="/worship/import">Importar membros</Link>
-        <Link className="button" href="/worship/reports">Relatórios</Link>
-        <Link className="button" href="/worship/themes">Temas</Link>
-        <Link className="button" href="/academy">Academy</Link>
+    <section className="card" style={{marginTop:24}}>
+      <h2>Equipa e grupos</h2>
+      <p className="muted">Adiciona integrantes, organiza os grupos A–D, define funções e associa backups numa única página.</p>
+      <div className="button-row">
+        <Link className="button primary" href="/worship/team">Gerir equipa e backups</Link>
+        <Link className="button" href="/worship?view=mine">Ver como integrante</Link>
       </div>
-      <div className="section-title"><div><p className="eyebrow">EQUIPA</p><h2>Gerir integrantes</h2></div><span className="muted small">{activeMemberMetrics.length} membros ativos</span></div>
-      <div className="grid grid-4" style={{marginBottom:16}}>
-        {["A","B","C","D"].map(group=><article className="card metric" key={group}><span>Grupo {group}</span><strong>{groupCounts[group]??0}</strong></article>)}
-      </div>
-      <form method="get" className="card form-grid" style={{marginBottom:16}}>
-        <div className="grid grid-3">
-          <div className="field"><label>Grupo</label><select name="memberGroup" defaultValue={selectedMemberGroup}><option value="">Todos</option>{["A","B","C","D"].map(group=><option key={group} value={group}>Grupo {group}</option>)}</select></div>
-          <div className="field"><label>Função</label><select name="memberRole" defaultValue={selectedMemberRole}><option value="">Todas</option>{roleOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div>
-          <div className="button-row" style={{alignItems:"end"}}><button className="button primary">Filtrar equipa</button>{(selectedMemberGroup||selectedMemberRole)&&<Link className="button" href="/worship">Limpar</Link>}</div>
-        </div>
-      </form>
-      <div className="list">{filteredMemberMetrics.map((m:any)=><details className="card" key={m.membership_id}>
-        <summary style={{cursor:"pointer"}}>
-          <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
-            <div><div className="button-row">{m.profile?.group_code&&<span className="pill gold">Grupo {m.profile.group_code}</span>}{(m.profile?.roles??[]).map((role:string)=><span className="pill" key={role}>{roleLabel(role)}</span>)}</div><h3 style={{margin:"8px 0 4px"}}>{m.display_name||m.email}</h3><span className="muted small">{m.email} · {m.role} · {m.status}</span></div>
-          </div>
-        </summary>
-        <div className="button-row" style={{marginTop:12}}>
-          {m.status==="pending"&&<><form action={decideWorship}><input type="hidden" name="membershipId" value={m.membership_id}/><input type="hidden" name="decision" value="approve"/><SubmitButton className="button primary" pendingText="A aprovar…">Aprovar</SubmitButton></form><form action={decideWorship}><input type="hidden" name="membershipId" value={m.membership_id}/><input type="hidden" name="decision" value="reject"/><SubmitButton className="button" pendingText="A rejeitar…">Rejeitar</SubmitButton></form></>}
-          {m.status==="active"&&<form action={decideWorship}><input type="hidden" name="membershipId" value={m.membership_id}/><input type="hidden" name="decision" value="revoke"/><SubmitButton className="button danger" pendingText="A revogar…">Revogar acesso</SubmitButton></form>}
-        </div>
-
-        {m.status==="active"&&<>
-          <form action={saveWorshipMemberProfile} className="form-grid" style={{marginTop:16}}>
-            <input type="hidden" name="membershipId" value={m.membership_id}/>
-            <div className="grid grid-3">
-              <div className="field"><label>Grupo</label><select name="groupCode" defaultValue={m.profile?.group_code??""}><option value="">Sem grupo</option>{["A","B","C","D"].map(g=><option key={g}>{g}</option>)}</select></div>
-              <div className="field"><label>Funções</label><input name="roles" defaultValue={(m.profile?.roles??[]).join(", ")} placeholder="cantor_principal, backing_vocal"/></div>
-              <div className="field"><label>Notas</label><input name="notes" defaultValue={m.profile?.notes??""}/></div>
-            </div>
-            <SubmitButton className="button" pendingText="A guardar…">Guardar perfil do ministério</SubmitButton>
-          </form>
-        </>}
-      </details>)}</div>
-
-      <div className="grid grid-2" style={{marginTop:18}}>
-        <div className="card">
-          <p className="eyebrow">CRIAR MEMBRO</p>
-          <h3>Adicionar diretamente ao Ministério de Louvor</h3>
-          <p className="muted small">O membro fica ativo imediatamente. Para participar das escalas e aceder ao portal, selecione uma conta já existente.</p>
-          <form action={createWorshipMember} className="form-grid">
-            <div className="field"><label>Conta do portal</label><input name="email" type="email" required placeholder="email@exemplo.com"/><span className="muted small">Use o email da conta já criada no Portal Reviver.</span></div>
-            <div className="grid grid-2">
-              <div className="field"><label>Papel</label><select name="role"><option value="member">Membro</option>{ctx.isAdmin&&<option value="leader">Líder</option>}</select></div>
-              <div className="field"><label>Grupo</label><select name="groupCode"><option value="">Sem grupo</option>{["A","B","C","D"].map(g=><option key={g}>{g}</option>)}</select></div>
-            </div>
-            <div className="field"><label>Funções</label><input name="roles" placeholder="Ex.: cantor_principal, backing_vocal, teclado"/></div>
-            <div className="field"><label>Notas</label><input name="notes" placeholder="Observações internas opcionais"/></div>
-            <SubmitButton className="button primary" pendingText="A criar membro…">Criar membro</SubmitButton>
-          </form>
-        </div>
-        <div className="card">
-          <p className="eyebrow">FORMAÇÃO POR FUNÇÃO</p>
-          <h3>Academy integrada à operação</h3>
-          <p className="muted">Use o progresso acima para identificar lacunas. Voz principal, backing vocals, instrumentos, X32 e iluminação já têm trilhas próprias na Academy.</p>
-          <Link className="button primary" href="/academy">Abrir formação</Link>
-        </div>
-      </div>
-
-
-    </details>
+    </section>
   </AppShell>;
 }
