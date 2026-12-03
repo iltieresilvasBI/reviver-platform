@@ -39,6 +39,24 @@ Partiu-se do backlog `Portal_Reviver_Alteracoes_Louvor.md`, criado a partir de 3
 | QA-14 | L | WhatsApp sem configuração e opt-in | Botões desativados; zero envios reais |
 | QA-15 | C | Usar link do calendário de outra pessoa | 403; nenhum evento de outra conta |
 
+## Experiência simplificada de equipa e consulta (2026-12-03)
+
+- Gestão: `/worship` mostra os cultos; `/worship/team` permite adicionar contas existentes, atribuir grupos A/B/C/D, marcar funções com checkboxes e configurar backups por integrante/função/prioridade. A liderança pode abrir `/worship?view=mine` para pré-visualizar a área de integrante sem poderes de edição nessa vista.
+- Integrante: `/worship` abre o Meu Louvor com escalas publicadas, resposta de presença, trocas e repertório. Indisponibilidades futuras ficam dentro de painel opcional, sem feed redundante de avisos e ensaios.
+- As ações de equipa verificam o papel de líder/admin no servidor; só admin pode conceder papel de gestor na criação. Backup precisa de dois integrantes ativos e da mesma função; não pode ser a própria pessoa e não pode repetir a prioridade da mesma função.
+- Adicionar integrante continua a exigir uma conta pré-existente no Portal Reviver. Grupos são os quatro códigos A/B/C/D já previstos, não uma nova tabela de equipas.
+- Não enviar WhatsApp para testar estas ações.
+
+Casos de homologação adicionais:
+| ID | Perfil | Ação | Resultado esperado |
+|---|---|---|---|
+| QA-16 | Líder | Criar integrante existente, atribuir grupo B e backing vocal | Uma ficha de equipa atualizada, sem campos técnicos separados por vírgula |
+| QA-17 | Líder | Atribuir dois backups de backing vocal com prioridades 1 e 2 | Exibir ambos na ficha, sem duplicação |
+| QA-18 | Líder | Tentar backup de teclado a integrante sem teclado | Opção não exibida e ação de servidor recusada |
+| QA-19 | Líder | Tentar repetir a prioridade 1 na mesma função com outro backup | Erro claro sem criar prioridade duplicada |
+| QA-20 | Integrante | Abrir `/worship/team`, `/worship`, trocas e repertório | Gestão bloqueada; consultas e pedidos autorizados |
+| QA-21 | Líder | Usar “Ver como integrante” e regressar à gestão | Apenas informação do próprio integrante nesta vista; retorno disponível |
+
 ## Evidência já disponível
 - Auditoria read-only no Supabase **Reviver Platform**: 24 tabelas `worship_*` identificadas, com políticas RLS visíveis.
 - Políticas das respostas restringem leitura a líder/admin ou ao próprio integrante. Operações de escrita de escalas estão limitadas a líder/admin.
