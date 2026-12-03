@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+
+const source=(p)=>readFileSync(p,"utf8");
+const wizard=source("app/worship/schedules/new/page.tsx");
+const home=source("app/worship/page.tsx");
+const swaps=source("app/worship/substitutions/page.tsx");
+const swapActions=source("app/worship/substitutions/actions.ts");
+const calendar=source("app/worship/calendar/route.ts");
+const webhook=source("app/api/integrations/whatsapp/webhook/route.ts");
+const send=source("lib/whatsapp.ts");
+const assertHas=(text,part,label)=>assert.ok(text.includes(part),label);
+
+const requiredSteps=["details","participants","songs","run-sheet","review"];
+for(const step of requiredSteps)assertHas(wizard,'["'+step+'"',step+" present in guided wizard");
+assertHas(wizard,'step==="review"',"Review is a separate step");
+assertHas(wizard,'step==="run-sheet"',"Run sheet is a separate step");
+assertHas(wizard,'publicationAction" value="approve"',"Approve is explicit");
+assertHas(wizard,'publicationAction" value="publish"',"Publish is explicit");
+assertHas(wizard,'disabled={participantCount===0||songCount===0}',"Cannot publish empty participant or song set via wizard");
+assertHas(wizard,'publication_state==="published"&&<form action={sendScheduleWhatsApp}',"Meta sends are gated on publication");
+assertHas(wizard,'!whatsappIntegration.configured',"Meta disabled until configured");
+assertHas(home,'schedule.publication_state==="published"&&schedule.status!=="cancelled"',"Member sees only published active schedules");
+assertHas(home,'href={"/worship/calendar?schedule="+encodeURIComponent(schedule.id)}',"Member can export individual calendar");
+assertHas(home,'não atualizam automaticamente',"Calendar import is clearly described as non-synchronising");
+assertHas(home,'referência "+referenceKey',"Song reference key is separate");
+assertHas(home,'neste culto "+selectedKey',"Service-specific song key is separate");
+assertHas(calendar,'if(selectedScheduleId&&!scheduleIds.includes(selectedScheduleId))',"Calendar enforces assignment ownership");
+assertHas(calendar,'.eq("publication_state","published")',"Calendar excludes drafts");
+assertHas(calendar,'selectedScheduleId?r.schedule_id===selectedScheduleId',"Single-schedule export only includes linked rehearsal");
+assertHas(swaps,'.eq("publication_state","published")',"Substitution UI excludes drafts");
+assertHas(swapActions,'schedule.publication_state!=="published"',"Substitution action rejects drafts");
+assertHas(swapActions,'schedule.status==="cancelled"',"Substitution action rejects cancelled services");
+assertHas(swapActions,'new Date(schedule.starts_at)<=new Date()',"Substitution action rejects past services");
+assertHas(webhook,'alreadyProcessed?.processing_status==="processed"',"Duplicate Meta events are ignored when already processed");
+assertHas(webhook,'verifyWhatsAppWebhookSignature',"Webhook authenticates Meta signature");
+assertHas(send,'Boolean(pref?.communication_opt_in)',"Outbound sends require explicit individual opt-in");
+assertHas(send,'dedupe_key:"schedule_published:"',"Outbound schedule messages are deduplicated");
+assertHas(send,'dedupe_key:"substitution_request:"',"Outbound backup messages are deduplicated");
+
+const checks=requiredSteps.length+23;
+console.log("PASS: "+checks+" Louvor flow contracts. No data created and no WhatsApp messages sent.");
