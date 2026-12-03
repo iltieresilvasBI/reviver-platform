@@ -64,10 +64,9 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
   }
 
   const [
-    {data:items},{data:memberProfiles},{data:schedules},{data:songs},
+    {data:memberProfiles},{data:schedules},{data:songs},
     {data:assignments},{data:scheduleSongs},{data:rehearsals},{data:responses},{data:unavailability},{data:executions}
   ]=await Promise.all([
-    ctx.supabase.from("worship_items").select("id,item_type,title,body,starts_at,external_url,created_at").order("starts_at",{ascending:true}).order("created_at",{ascending:false}),
     ctx.supabase.from("worship_member_profiles").select("id,membership_id,group_code,roles,notes,active"),
     ctx.supabase.from("worship_schedules").select("*").order("starts_at",{ascending:true}).limit(50),
     ctx.supabase.from("worship_songs").select("*").eq("active",true).order("title"),
@@ -82,7 +81,6 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
   const now=Date.now();
   const upcomingSchedules=(schedules??[]).filter((s:any)=>new Date(s.starts_at).getTime()>=now&&s.status!=="cancelled");
   const recentPastSchedules=(schedules??[]).filter((s:any)=>new Date(s.starts_at).getTime()<now&&s.status!=="cancelled").slice(-8).reverse();
-  const upcomingRehearsals=(rehearsals??[]).filter((r:any)=>new Date(r.starts_at).getTime()>=now);
   const myAssignments=(assignments??[]).filter((a:any)=>a.membership_id===membership?.id);
   const myProfile=(memberProfiles??[]).find((p:any)=>p.membership_id===membership?.id);
   const todayKey=lisbonDateKey(new Date());
@@ -97,22 +95,6 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
     const memberSchedules=upcomingSchedules.filter((schedule:any)=>memberScheduleIds.has(schedule.id)&&schedule.publication_state==="published"&&schedule.status!=="cancelled");
     const memberSongsById=new Map((songs??[]).map((song:any)=>[song.id,song]));
     const memberResponseByAssignment=new Map((responses??[]).map((row:any)=>[row.assignment_id,row]));
-    const relevantRehearsals=upcomingRehearsals.filter((r:any)=>!r.schedule_id||memberScheduleIds.has(r.schedule_id));
-    const memberReminders:any[]=[];
-    for(const schedule of memberSchedules){
-      const assignment=myAssignments.find((a:any)=>a.schedule_id===schedule.id);
-      const response=assignment?memberResponseByAssignment.get(assignment.id) as any:null;
-      const hoursUntil=(new Date(schedule.starts_at).getTime()-Date.now())/3600000;
-      const setlist=(scheduleSongs??[]).filter((x:any)=>x.schedule_id===schedule.id);
-      if(assignment&&!response) memberReminders.push({kind:"action",title:"Confirmação pendente",body:schedule.title+" · responde se podes servir.",href:"#schedule-"+schedule.id});
-      if(hoursUntil>=0&&hoursUntil<=48) memberReminders.push({kind:"soon",title:"Culto nas próximas 48h",body:schedule.title+" · "+new Date(schedule.starts_at).toLocaleString("pt-PT"),href:"#schedule-"+schedule.id});
-      if(setlist.length===0) memberReminders.push({kind:"info",title:"Repertório ainda não publicado",body:schedule.title+" ainda não tem músicas definidas.",href:"#schedule-"+schedule.id});
-    }
-    for(const rehearsal of relevantRehearsals){
-      const hoursUntil=(new Date(rehearsal.starts_at).getTime()-Date.now())/3600000;
-      if(hoursUntil>=0&&hoursUntil<=48) memberReminders.push({kind:"soon",title:"Ensaio nas próximas 48h",body:rehearsal.title+" · "+new Date(rehearsal.starts_at).toLocaleString("pt-PT"),href:"#rehearsals"});
-    }
-
     return <AppShell title="Meu Louvor" active="/worship" email={ctx.email} variant="worship-member">
       {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
       <div className="member-readonly">
