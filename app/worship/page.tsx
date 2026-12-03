@@ -159,15 +159,18 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
                   <SubmitButton className="button danger" pendingText="A registar…">Não posso servir</SubmitButton>
                 </form>
                 <a className="button" href={"/worship/substitutions?schedule="+schedule.id+"#request-change"}>Procurar substituto</a>
+                {schedule.publication_state==="published"&&<a className="button" href={"/worship/calendar?schedule="+encodeURIComponent(schedule.id)}>Adicionar ao calendário</a>}
               </div>
+              <p className="muted small">O ficheiro de calendário é uma cópia deste culto. Alterações posteriores à escala não atualizam automaticamente o evento importado.</p>
               {response&&<div className="muted small" style={{marginTop:10}}>Resposta atual: {response.response_status==="confirmed"?"Confirmado":"Não disponível"}{response.note?" · "+response.note:""}</div>}
             </div>}
             <div className="card" style={{marginTop:14}}>
               <p className="eyebrow">REPERTÓRIO DESTA ESCALA</p>
               <ol>{setlist.length===0?<li className="muted">A gestão ainda não publicou músicas para esta escala.</li>:setlist.map((item:any)=>{
                 const song=memberSongsById.get(item.song_id) as any;
-                const key=item.key_override||song?.recommended_key||song?.default_key;
-                return <li key={item.id} style={{marginBottom:9}}><strong>{song?.title??"Música"}</strong>{song?.artist?" — "+song.artist:""} <span className="muted small">{key?"· tom "+key:""}</span></li>;
+                const referenceKey=song?.recommended_key||song?.default_key||null;
+                const selectedKey=item.key_override||referenceKey;
+                return <li key={item.id} style={{marginBottom:9}}><strong>{song?.title??"Música"}</strong>{song?.artist?" — "+song.artist:""} <span className="muted small">{referenceKey?" · referência "+referenceKey:""}{selectedKey?" · neste culto "+selectedKey:""}</span></li>;
               })}</ol>
             </div>
           </article>;
