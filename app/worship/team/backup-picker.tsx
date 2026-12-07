@@ -7,13 +7,13 @@ import {addManualBackup} from "./actions";
 type Candidate={id:string;name:string;roles:string[]};
 type Role={id:string;label:string};
 
-export function BackupPicker({primaryId,roles,candidates}:{
-  primaryId:string;roles:Role[];candidates:Candidate[];
+export function BackupPicker({primaryId,returnGroup="",roles,candidates}:{
+  primaryId:string;returnGroup?:string;roles:Role[];candidates:Candidate[];
 }){
   const [role,setRole]=useState(roles[0]?.id??"");
   const eligible=candidates.filter(c=>c.id!==primaryId&&c.roles.includes(role));
   return <form action={addManualBackup} className="form-grid" style={{marginTop:16}}>
-    <input type="hidden" name="primaryMembershipId" value={primaryId}/>
+    <input type="hidden" name="primaryMembershipId" value={primaryId}/><input type="hidden" name="returnGroup" value={returnGroup}/>
     <div className="grid grid-3">
       <div className="field">
         <label htmlFor={"role-"+primaryId}>Função</label>

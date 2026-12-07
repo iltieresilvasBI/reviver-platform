@@ -21,7 +21,7 @@ function roleLabel(value:string|null|undefined){
 
 export default async function WorshipSubstitutionsPage({
   searchParams
-}:{searchParams:Promise<{message?:string;schedule?:string}>}){
+}:{searchParams:Promise<{message?:string;schedule?:string;view?:string}>}){
   const qs=await searchParams;
   const ctx=await getAccessContext();
   const {data:network}=await ctx.supabase.from("networks").select("id").eq("slug","worship").maybeSingle();
@@ -31,8 +31,9 @@ export default async function WorshipSubstitutionsPage({
 
   const canRead=ctx.isAdmin||membership?.status==="active";
   const canLead=ctx.isAdmin||(membership?.status==="active"&&membership?.role==="leader");
+  const memberMode=!canLead||qs.view==="mine";
   if(!canRead){
-    return <AppShell title="Trocas e substituições" active="/worship/substitutions" email={ctx.email} variant={canLead?"worship-leader":"worship-member"}>
+    return <AppShell title="Trocas e substituições" active="/worship/substitutions" email={ctx.email} variant={memberMode?"worship-member":"worship-leader"} showRoleSwitcher={canLead} currentWorshipView={memberMode?"member":"manager"} isGeneralAdmin={ctx.isAdmin}>
       <section className="hero-card"><h2>Acesso ativo ao Louvor necessário.</h2><Link className="button" href="/worship">Voltar</Link></section>
     </AppShell>;
   }
@@ -54,10 +55,10 @@ export default async function WorshipSubstitutionsPage({
   const directory=canLead?(await ctx.supabase.rpc("worship_member_directory")).data??[]:[];
   const personByMembership=new Map((directory??[]).map((p:any)=>[p.membership_id,p]));
 
-  return <AppShell title="Trocas e substituições" active="/worship/substitutions" email={ctx.email} variant={canLead?"worship-leader":"worship-member"}>
+  return <AppShell title="Trocas e substituições" active="/worship/substitutions" email={ctx.email} variant={memberMode?"worship-member":"worship-leader"} showRoleSwitcher={canLead} currentWorshipView={memberMode?"member":"manager"} isGeneralAdmin={ctx.isAdmin}>
     {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
     <div className="button-row" style={{marginBottom:18}}>
-      <a className="button" href="/worship">← Voltar ao Louvor</a>
+      <a className="button" href={memberMode?"/worship?view=mine":"/worship"}>← Voltar ao Louvor</a>
       {canLead&&<Link className="button" href="/worship/band-rotation">Combinações e backups</Link>}
     </div>
 

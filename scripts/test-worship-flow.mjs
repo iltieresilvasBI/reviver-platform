@@ -29,9 +29,27 @@ const shareActions=read("app/worship/share/actions.ts");
 const loginPage=read("app/login/page.tsx");
 const loginForm=read("app/login/login-form.tsx");
 const adminActions=read("app/admin/actions.ts");
+const repertoire=read("app/worship/repertoire/page.tsx");
+const rotation=read("app/worship/rotacao/page.tsx");
 const usersAdmin=read("app/admin/utilizadores/page.tsx");
 
 const contracts=[
+  [team,'href="/worship/team?add=1#add-member"',"Add member CTA opens form instead of a closed details panel"],
+  [team,'open={qs.add==="1"}',"New-member panel opens on direct link"],
+  [team,'open={qs.member===member.membership_id?true:undefined}',"Edited member remains expanded after saving"],
+  [teamActions,'returnGroup',"Group filter survives a member/backup save"],
+  [teamActions,'&member=',"Member identity is retained after saving"],
+  [actions,'Integrante aprovado.',"Member approvals have a confirmation message"],
+  [actions,'Música adicionada ao repertório.',"Adding a song has visible success feedback"],
+  [actions,'Música tornada pública.',"Public visibility changes confirm success"],
+  [actions,'Culto semanal adicionado.',"Rotation creation confirms success"],
+  [actions,'Grupo da rotação atualizado.',"Rotation adjustments confirm success"],
+  [actions,'view=mine&message=',"Member actions keep participant mode"],
+  [shell,'/worship/repertoire?view=mine',"Repertoire remains in participant mode"],
+  [shell,'/worship/substitutions?view=mine',"Swaps remain in participant mode"],
+  [repertoire,'id={"song-"+song.id}',"Song edit results have an anchor"],
+  [repertoire,'const canManage=canLead&&!memberMode',"Participant mode hides repertoire editing"],
+  [rotation,'active="/worship/rotacao"',"Rotation highlights proper navigation route"],
   [loginPage,"<LoginForm next={safeNext}/>","Login has a single stateful sign-in/signup form"],
   [loginForm,"{creating&&<div","Password confirmation only appears during signup"],
   [loginForm,"action={creating?signup:login}","Login and registration have distinct actions"],

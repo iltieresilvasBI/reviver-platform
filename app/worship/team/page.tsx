@@ -16,7 +16,7 @@ const labelRole=(value:string)=>roles.find(([id])=>id===value)?.[1]??value;
 const groups=["A","B","C","D"] as const;
 
 export default async function WorshipTeamPage({searchParams}:{
-  searchParams:Promise<{message?:string;group?:string}>
+  searchParams:Promise<{message?:string;group?:string;member?:string;add?:string}>
 }){
   const qs=await searchParams;
   const ctx=await getAccessContext();
@@ -40,7 +40,7 @@ export default async function WorshipTeamPage({searchParams}:{
   const pending=people.filter((m:any)=>m.status==="pending");
   const countFor=(g:string)=>active.filter((m:any)=>profileById.get(m.membership_id)?.group_code===g).length;
 
-  return <AppShell title="Equipa e grupos" active="/worship/team" email={ctx.email} variant="worship-leader">
+  return <AppShell title="Equipa e grupos" active="/worship/team" email={ctx.email} variant="worship-leader" isGeneralAdmin={ctx.isAdmin} showRoleSwitcher={canLead}>
     {qs.message&&<div className="notice" role="status">{qs.message}</div>}
     {(dirError||profileError||backupError)&&<div className="notice warn">Alguns dados da equipa não puderam ser carregados. Confirma as permissões e tenta novamente.</div>}
     <section className="hero-card">
@@ -48,7 +48,7 @@ export default async function WorshipTeamPage({searchParams}:{
       <h2>A tua equipa, organizada.</h2>
       <p>Consulta os grupos, edita as funções de cada pessoa e define quem pode substituir quem.</p>
       <div className="button-row" style={{marginTop:16}}>
-        <a className="button primary" href="#add-member">+ Adicionar integrante</a>
+        <Link className="button primary" href="/worship/team?add=1#add-member">+ Adicionar integrante</Link>
         <a className="button" href="#members">Organizar grupos e funções</a>
         <Link className="button" href="/worship">Voltar às escalas</Link>
       </div>
@@ -76,7 +76,7 @@ export default async function WorshipTeamPage({searchParams}:{
     </section>}
 
     <section id="add-member" className="card" style={{marginTop:24}}>
-      <details>
+      <details key={qs.add==="1"?"add-open":"add-closed"} open={qs.add==="1"}>
         <summary style={{cursor:"pointer",padding:"8px 0"}}><strong>+ Adicionar integrante</strong> <span className="muted small">— usar uma conta que já existe no Portal Reviver</span></summary>
         <form action={createWorshipMember} className="form-grid" style={{marginTop:18}}>
           <div className="field"><label htmlFor="new-member-email">Email da conta</label><input id="new-member-email" name="email" type="email" required placeholder="integrante@exemplo.pt"/></div>
@@ -100,12 +100,12 @@ export default async function WorshipTeamPage({searchParams}:{
           const memberBackups=(backups??[]).filter((b:any)=>b.primary_membership_id===member.membership_id);
           const memberName=String(member.display_name||member.email||"Membro");
           const initials=memberName.trim().split(/\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
-          return <details className="card worship-person-card" key={member.membership_id}>
+          return <details className="card worship-person-card" key={member.membership_id} open={qs.member===member.membership_id?true:undefined}>
             <summary style={{cursor:"pointer",padding:"6px 0"}}>
               <div className="worship-person-summary"><span className="worship-avatar" aria-hidden="true">{initials}</span><div><strong>{memberName}</strong><div className="worship-person-tags"><span className="pill gold">Grupo {profile?.group_code??"—"}</span><span className="muted small">{memberRoles.length?memberRoles.map(labelRole).join(" · "):"Funções por definir"}</span><span className="muted small">· {memberBackups.length} backups</span></div></div></div>
             </summary>
             <form action={saveTeamMember} className="form-grid" style={{marginTop:16}}>
-              <input type="hidden" name="membershipId" value={member.membership_id}/>
+              <input type="hidden" name="membershipId" value={member.membership_id}/><input type="hidden" name="returnGroup" value={selectedGroup}/>
               <div className="field"><label>Grupo vocal</label><select name="groupCode" defaultValue={profile?.group_code??""}><option value="">Sem grupo</option>{groups.map(g=><option key={g} value={g}>Grupo {g}</option>)}</select></div>
               <fieldset className="card"><legend>Funções que pode exercer</legend><div className="grid grid-3">
                 {roles.map(([id,label])=><label className="button-row" key={id}><input type="checkbox" name="roles" value={id} defaultChecked={memberRoles.includes(id)}/> {label}</label>)}
@@ -118,11 +118,12 @@ export default async function WorshipTeamPage({searchParams}:{
               const backup=personById.get(b.backup_membership_id) as any;
               return <div className="list-row" key={b.role+"-"+b.backup_membership_id}>
                 <span>{labelRole(b.role)}: <strong>{backup?.display_name||backup?.email||"Integrante"}</strong> · prioridade {b.priority}</span>
-                <form action={removeManualBackup}><input type="hidden" name="primaryMembershipId" value={member.membership_id}/><input type="hidden" name="backupMembershipId" value={b.backup_membership_id}/><input type="hidden" name="role" value={b.role}/><SubmitButton className="button" pendingText="A remover…">Remover</SubmitButton></form>
+                <form action={removeManualBackup}><input type="hidden" name="primaryMembershipId" value={member.membership_id}/><input type="hidden" name="returnGroup" value={selectedGroup}/><input type="hidden" name="backupMembershipId" value={b.backup_membership_id}/><input type="hidden" name="role" value={b.role}/><SubmitButton className="button" pendingText="A remover…">Remover</SubmitButton></form>
               </div>;
             })}</div>
             {memberRoles.length>0&&<BackupPicker
               primaryId={member.membership_id}
+              returnGroup={selectedGroup}
               roles={roles.filter(([id])=>memberRoles.includes(id)).map(([id,label])=>({id,label}))}
               candidates={active.map((p:any)=>({
                 id:p.membership_id,
