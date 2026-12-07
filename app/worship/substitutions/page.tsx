@@ -39,7 +39,7 @@ export default async function WorshipSubstitutionsPage({
 
   const now=new Date().toISOString();
   const [{data:schedules},{data:assignments},{data:requests},{data:offers},{data:events}]=await Promise.all([
-    ctx.supabase.from("worship_schedules").select("id,title,starts_at,group_code,status").gte("starts_at",now).neq("status","cancelled").order("starts_at"),
+    ctx.supabase.from("worship_schedules").select("id,title,starts_at,group_code,status,publication_state").gte("starts_at",now).eq("publication_state","published").neq("status","cancelled").neq("status","completed").order("starts_at"),
     ctx.supabase.from("worship_schedule_members").select("id,schedule_id,membership_id,role,attendance_status"),
     ctx.supabase.from("worship_substitution_requests").select("*").order("created_at",{ascending:false}),
     ctx.supabase.from("worship_substitution_offers").select("*").order("priority"),

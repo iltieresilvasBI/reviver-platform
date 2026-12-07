@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { SubmitButton } from "@/components/submit-button";
 import { getAccessContext } from "@/lib/auth";
 import { getWhatsAppConfigStatus } from "@/lib/whatsapp";
+import { formatWorshipDateTime, worshipResponseStatus } from "@/lib/worship-schedule";
 import { saveMyWorshipCommunicationPreference } from "../actions";
 import { CopyTextButton } from "./copy-text-button";
 import { processPendingWhatsApp, retryFailedWhatsApp, sendScheduleWhatsApp } from "./actions";
@@ -41,6 +42,11 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
     ]);
     assignments=a.data??[];setlist=b.data??[];rehearsal=c.data;directory=d.data??[];profiles=e.data??[];
   }
+  const { data: responses, error: responseError } = selected?.publication_state==="published"&&assignments.length
+    ? await ctx.supabase.from("worship_assignment_responses").select("assignment_id,response_status")
+      .in("assignment_id", assignments.map(assignment => assignment.id))
+    : { data: [], error: null };
+  const responseByAssignment = new Map((responses ?? []).map(row => [row.assignment_id, row.response_status]));
   const personByMembership=new Map(directory.map((p:any)=>[p.membership_id,p]));
   const profileByMembership=new Map(profiles.map((p:any)=>[p.membership_id,p]));
   const h=await headers();
@@ -91,7 +97,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
   }
   const groupShareMessage=selected?[
     "Escala Reviver — "+selected.title,
-    "Data: "+new Date(selected.starts_at).toLocaleString("pt-PT"),
+    "Data: "+formatWorshipDateTime(selected.starts_at),
     selected.group_code?"Grupo vocal: "+selected.group_code:"",
     assignments.length?"Participantes: "+assignments.length:"",
     setlist.length?"Repertório: "+setlist.map((x:any)=>((x.worship_songs as any)?.title??"Música")).join(", "):"",
@@ -115,7 +121,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
 
     {canLead&&<>
       <div className="section-title"><div><p className="eyebrow">PARTILHAR ESCALA</p><h2>Mensagens individuais</h2></div></div>
-      <form method="get" className="card form-grid"><div className="field"><label>Culto</label><select name="schedule" defaultValue={selectedId}>{(schedules??[]).map((s:any)=><option key={s.id} value={s.id}>{s.title} · {new Date(s.starts_at).toLocaleString("pt-PT")}</option>)}</select></div><div className="button-row"><button className="button">Carregar escala</button>{selected&&<a className="button" href={"/api/worship/schedule-card/"+selected.id} target="_blank" rel="noreferrer">Abrir imagem da escala</a>}{selected&&<a className="button" href={"/api/worship/schedule-card/"+selected.id+"?download=1"}>Baixar card</a>}{selected&&<Link className="button" href={"/worship/run-sheet/"+selected.id}>Abrir roteiro</Link>}</div></form>
+      <form method="get" className="card form-grid"><div className="field"><label>Culto</label><select name="schedule" defaultValue={selectedId}>{(schedules??[]).map((s:any)=><option key={s.id} value={s.id}>{s.title} · {formatWorshipDateTime(s.starts_at)}</option>)}</select></div><div className="button-row"><button className="button">Carregar escala</button>{selected&&<a className="button" href={"/api/worship/schedule-card/"+selected.id} target="_blank" rel="noreferrer">Abrir imagem da escala</a>}{selected&&<a className="button" href={"/api/worship/schedule-card/"+selected.id+"?download=1"}>Baixar card</a>}{selected&&<Link className="button" href={"/worship/run-sheet/"+selected.id}>Abrir roteiro</Link>}</div></form>
       {selected&&<>
         <div className="grid grid-4" style={{marginTop:16}}>
           <article className="card metric"><span>Escalados</span><strong>{communicationRows.length}</strong></article>
@@ -143,29 +149,65 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
               <input type="hidden" name="scheduleId" value={selected.id}/>
               <SubmitButton className="button" pendingText="A processar fila…" disabled={!whatsappIntegration.configured}>Processar fila</SubmitButton>
             </form>
-            <a className="button" href={"https://wa.me/?text="+encodeURIComponent(groupShareMessage)} target="_blank" rel="noreferrer">Partilhar no grupo do Louvor</a>
+            {officialPublished&&<CopyTextButton text={groupShareMessage} label="Copiar resumo da escala"/>}
+            {officialPublished&&<a className="button" href={"https://wa.me/?text="+encodeURIComponent(groupShareMessage)} target="_blank" rel="noreferrer">Partilhar no grupo do Louvor</a>}
           </div>
           {!officialPublished&&<p className="muted small" style={{marginTop:10}}>O envio oficial só fica disponível depois de Publicar a escala.</p>}
         </article>
+        {officialPublished&&responseError&&<p className="notice warn" role="status">As respostas de presença estão temporariamente indisponíveis.</p>}
         <div className="list" style={{marginTop:16}}>{communicationRows.length===0?<div className="empty">Nenhum participante escalado.</div>:communicationRows.map((row:any)=>{ const a=row.assignment;
         const {person,phone,whatsappAllowed,emailAllowed,eligible,channelStatus}=row;
         const apiMessage=latestApiByMembership.get(a.membership_id) as any;
+        const presence = worshipResponseStatus(responseByAssignment.get(a.id));
         const apiStatusLabel=apiMessage?.status==="sent"?"enviado":apiMessage?.status==="delivered"?"entregue":apiMessage?.status==="read"?"lido":apiMessage?.status==="failed"?"falhou":apiMessage?.status==="queued"?"na fila":apiMessage?.status==="sending"?"a enviar":null;
         const songs=setlist.map((x:any)=>{const song=x.worship_songs as any;return (song?.title??"Música")+" ("+(x.key_override||song?.recommended_key||song?.default_key||"tom a definir")+")"}).join("; ");
         const message=[
           "Olá, "+(person?.display_name||"")+"!",
           "Escala Reviver — "+selected.title,
-          "Data: "+new Date(selected.starts_at).toLocaleString("pt-PT"),
+          "Data: "+formatWorshipDateTime(selected.starts_at),
           selected.group_code?"Grupo: "+selected.group_code:"",
           "Função: "+roleLabel(a.role),
-          selected.call_time?"Chegada: "+new Date(selected.call_time).toLocaleString("pt-PT"):"",
-          rehearsal?.starts_at?"Ensaio: "+new Date(rehearsal.starts_at).toLocaleString("pt-PT")+(rehearsal.location?" · "+rehearsal.location:""):"",
+          selected.call_time?"Chegada: "+formatWorshipDateTime(selected.call_time):"",
+          rehearsal?.starts_at?"Ensaio: "+formatWorshipDateTime(rehearsal.starts_at)+(rehearsal.location?" · "+rehearsal.location:""):"",
           songs?"Repertório: "+songs:"",
           "Consultar e confirmar: "+portalUrl
         ].filter(Boolean).join("\n");
         const whatsappHref=phone?"https://wa.me/"+phone+"?text="+encodeURIComponent(message):"";
         const emailHref=emailAllowed?"mailto:"+encodeURIComponent(person.email)+"?subject="+encodeURIComponent("Escala Reviver — "+selected.title)+"&body="+encodeURIComponent(message):"";
-        return <article className="card" key={a.id}><div className="list-row" style={{padding:0,border:0,background:"transparent"}}><div><h3>{person?.display_name||person?.email||"Membro"}</h3><p className="muted">{roleLabel(a.role)} · {channelStatus}</p>{apiStatusLabel&&<p className="muted small">API: <span className={apiMessage?.status==="read"||apiMessage?.status==="delivered"?"pill ok":apiMessage?.status==="failed"?"pill":"pill gold"}>{apiStatusLabel}</span>{apiMessage?.error_message?" · "+apiMessage.error_message:""}</p>}</div>{eligible?<div className="button-row"><CopyTextButton text={message} label="Copiar mensagem"/><CopyTextButton text={portalUrl} label="Copiar link"/>{officialPublished&&whatsappAllowed&&<a className="button primary" href={whatsappHref} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}{officialPublished&&emailAllowed&&<a className="button primary" href={emailHref}>Abrir email</a>}{apiMessage?.status==="failed"&&<form action={retryFailedWhatsApp}><input type="hidden" name="messageId" value={apiMessage.id}/><input type="hidden" name="scheduleId" value={selected.id}/><SubmitButton className="button" pendingText="A reenviar…">Reenviar API</SubmitButton></form>}{!officialPublished&&<span className="pill gold">aguarda publicação</span>}</div>:<span className="pill">não elegível</span>}</div>{eligible&&<details style={{marginTop:10}}><summary style={{cursor:"pointer"}}>Pré-visualizar mensagem</summary><pre style={{whiteSpace:"pre-wrap",fontFamily:"inherit"}}>{message}</pre><p className="muted small">{apiMessage?"O estado acima vem do webhook oficial da Meta.":"Abrir o canal manual não confirma envio."}</p></details>}</article>
+        return <article className="card" key={a.id}>
+          <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
+            <div>
+              <h3>{person?.display_name||person?.email||"Membro"}</h3>
+              <p className="muted">{roleLabel(a.role)} · {channelStatus}</p>
+              {officialPublished&&!responseError&&<p className="muted small">
+                Presença <span className={presence==="confirmed"?"pill ok":"pill gold"}>
+                  {presence==="confirmed"?"confirmada":presence==="declined"?"indisponível":"pendente"}
+                </span>
+              </p>}
+              {apiStatusLabel&&<p className="muted small">
+                WhatsApp <span className={apiMessage?.status==="read"||apiMessage?.status==="delivered"?"pill ok":apiMessage?.status==="failed"?"pill":"pill gold"}>{apiStatusLabel}</span>
+                {apiMessage?.error_message?" · "+apiMessage.error_message:""}
+              </p>}
+            </div>
+            {eligible?<div className="button-row">
+              <CopyTextButton text={message} label="Copiar mensagem"/>
+              <CopyTextButton text={portalUrl} label="Copiar link"/>
+              {officialPublished&&whatsappAllowed&&<a className="button primary" href={whatsappHref} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
+              {officialPublished&&emailAllowed&&<a className="button primary" href={emailHref}>Abrir email</a>}
+              {apiMessage?.status==="failed"&&<form action={retryFailedWhatsApp}>
+                <input type="hidden" name="messageId" value={apiMessage.id}/>
+                <input type="hidden" name="scheduleId" value={selected.id}/>
+                <SubmitButton className="button" pendingText="A reenviar…">Reenviar API</SubmitButton>
+              </form>}
+              {!officialPublished&&<span className="pill gold">aguarda publicação</span>}
+            </div>:<span className="pill">não elegível</span>}
+          </div>
+          {eligible&&<details style={{marginTop:10}}>
+            <summary style={{cursor:"pointer"}}>Pré-visualizar mensagem</summary>
+            <pre style={{whiteSpace:"pre-wrap",fontFamily:"inherit"}}>{message}</pre>
+            <p className="muted small">{apiMessage?"O estado da mensagem vem do webhook oficial da Meta.":"O envio manual é feito no canal escolhido."}</p>
+          </details>}
+        </article>;
       })}</div>
       </>}
     </>}

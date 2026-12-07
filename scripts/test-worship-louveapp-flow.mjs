@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import ts from "typescript";
+
+const source=(p)=>readFileSync(p,"utf8");
+const wizard=source("app/worship/schedules/new/page.tsx");
+const home=source("app/worship/page.tsx");
+const swaps=source("app/worship/substitutions/page.tsx");
+const swapActions=source("app/worship/substitutions/actions.ts");
+const calendar=source("app/worship/calendar/route.ts");
+const share=source("app/worship/share/page.tsx");
+const webhook=source("app/api/integrations/whatsapp/webhook/route.ts");
+const actions=source("app/worship/actions.ts");
+const send=source("lib/whatsapp.ts");
+const assertHas=(text,part,label)=>assert.ok(text.includes(part),label);
+
+const requiredSteps=["details","participants","songs","run-sheet","review"];
+for(const step of requiredSteps)assertHas(wizard,'["'+step+'"',step+" present in guided wizard");
+assertHas(wizard,'step==="review"',"Review is a separate step");
+assertHas(wizard,'step==="run-sheet"',"Run sheet is a separate step");
+assertHas(wizard,'publicationAction" value="approve"',"Approve is explicit");
+assertHas(wizard,'publicationAction" value="publish"',"Publish is explicit");
+assertHas(wizard,'disabled={participantCount===0||songCount===0}',"Cannot publish empty participant or song set via wizard");
+assertHas(actions,'if(!participantCount||!songCount)',"Server rejects incomplete publication even if UI is bypassed");
+assertHas(actions,'if(error||!updated)',"Server checks update permissions and existence");
+assertHas(wizard,'publication_state==="published"&&<form action={sendScheduleWhatsApp}',"Meta sends are gated on publication");
+assertHas(wizard,'!whatsappIntegration.configured',"Meta disabled until configured");
+assertHas(home,'.eq("publication_state", "published")',"Member query excludes drafts");
+assertHas(home,'.eq("worship_schedule_members.membership_id", memberId)',"Member query filters by the participant before the limit");
+assertHas(home,'.gte("starts_at", now.toISOString()).in("status", ["planned", "confirmed"])',"Agenda excludes past, cancelled and completed services before the limit");
+assertHas(home,'href={"/worship/calendar?schedule="+encodeURIComponent(schedule.id)}',"Member can export individual calendar");
+assertHas(home,'não atualizam automaticamente',"Calendar import is clearly described as non-synchronising");
+assertHas(home,'Tom de referência {referenceKey}',"Song reference key is separate");
+assertHas(home,'Tom neste culto {selectedKey}',"Service-specific song key is separate");
+assertHas(home,'myRoles.map(assignment =>',"Members can respond for each role");
+assertHas(wizard,'.lte("starts_on", date).gte("ends_on", date)',"Participant conflicts include the first and last days of a blackout period");
+assertHas(share,'officialPublished&&<CopyTextButton text={groupShareMessage}',"Sharing the group summary is gated on publication");
+assertHas(share,'Presença <span',"Presence is shown separately from WhatsApp delivery");
+assertHas(calendar,'if(selectedScheduleId&&!scheduleIds.includes(selectedScheduleId))',"Calendar enforces assignment ownership");
+assertHas(calendar,'.eq("publication_state","published")',"Calendar excludes drafts");
+assertHas(calendar,'selectedScheduleId?r.schedule_id===selectedScheduleId',"Single-schedule export only includes linked rehearsal");
+assertHas(swaps,'.eq("publication_state","published")',"Substitution UI excludes drafts");
+assertHas(swapActions,'schedule.publication_state!=="published"',"Substitution action rejects drafts");
+assertHas(swapActions,'schedule.status==="cancelled"',"Substitution action rejects cancelled services");
+assertHas(swapActions,'new Date(schedule.starts_at)<=new Date()',"Substitution action rejects past services");
+assertHas(webhook,'alreadyProcessed?.processing_status==="processed"',"Duplicate Meta events are ignored when already processed");
+assertHas(webhook,'verifyWhatsAppWebhookSignature',"Webhook authenticates Meta signature");
+assertHas(send,'Boolean(pref?.communication_opt_in)',"Outbound sends require explicit individual opt-in");
+assertHas(send,'dedupe_key:"schedule_published:"',"Outbound schedule messages are deduplicated");
+assertHas(send,'dedupe_key:"substitution_request:"',"Outbound backup messages are deduplicated");
+
+const {outputText}=ts.transpileModule(source("lib/worship-schedule.ts"),{
+  compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}
+});
+const {worshipDateKey,worshipResponseStatus,worshipSongResources}=await import(
+  "data:text/javascript;base64,"+Buffer.from(outputText).toString("base64")
+);
+
+assert.equal(worshipDateKey("2026-07-12T23:30:00Z"),"2026-07-13","Lisbon summer time crosses midnight");
+assert.equal(worshipDateKey("2026-12-12T23:30:00Z"),"2026-12-12","Lisbon winter time stays on the same day");
+assert.deepEqual(
+  [undefined,"confirmed","declined"].map(worshipResponseStatus),
+  ["pending","confirmed","declined"]
+);
+assert.deepEqual(worshipSongResources(undefined),[]);
+assert.deepEqual(worshipSongResources({
+  chord_url:"https://example.test/chords",
+  lyrics_url:"javascript:alert(1)",
+  youtube_url:"https://example.test/video",
+  spotify_url:"ftp://example.test/missing",
+  apple_music_url:"https://test:secret@example.test/player",
+  deezer_url:"invalid link",
+}),[
+  {label:"Cifra",href:"https://example.test/chords"},
+  {label:"YouTube",href:"https://example.test/video"},
+]);
+console.log("PASS: Louvor flow contracts, Lisbon time and song links. No data created and no WhatsApp messages sent.");

@@ -1,15 +1,11 @@
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { SubmitButton } from "@/components/submit-button";
-import { SongAutoFillFields } from "./repertoire/song-autofill";
-import { ScheduleSongPicker } from "./schedule-song-picker";
 import { getAccessContext } from "@/lib/auth";
+import { formatWorshipDateTime, worshipDateKey, worshipResponseStatus, worshipSongResources } from "@/lib/worship-schedule";
 import {
-  acceptWorshipInvite,assignWorshipMember,autoAssignWorshipGroup,createWorshipItem,
-  createWorshipRehearsal,createWorshipSchedule,createWorshipSong,createWorshipUnavailability,decideWorship,
-  deleteWorshipUnavailability,createWorshipMember,markWorshipAttendance,removeSongFromWorshipSchedule,removeWorshipAssignment,requestWorshipAccess,
-  respondToWorshipAssignment,saveWorshipMemberProfile,updateWorshipScheduleStatus,updateWorshipScheduleTheme,
-  updateWorshipPublication,setWorshipPublicRepertoire,finalizeWorshipService
+  acceptWorshipInvite, createWorshipUnavailability, deleteWorshipUnavailability,
+  requestWorshipAccess, respondToWorshipAssignment
 } from "./actions";
 
 const roleOptions=[
@@ -28,15 +24,7 @@ function roleLabel(value:string|null|undefined){
   return roleOptions.find(([v])=>v===value)?.[1]??value??"Função não definida";
 }
 
-function lisbonDateKey(value:string|Date){
-  const parts=new Intl.DateTimeFormat("en-GB",{
-    timeZone:"Europe/Lisbon",year:"numeric",month:"2-digit",day:"2-digit"
-  }).formatToParts(new Date(value));
-  const get=(type:string)=>parts.find(p=>p.type===type)?.value??"";
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
-
-export default async function WorshipPage({searchParams}:{searchParams:Promise<{message?:string;memberGroup?:string;memberRole?:string}>}){
+export default async function WorshipPage({searchParams}:{searchParams:Promise<{message?:string;view?:string}>}){
   const qs=await searchParams;
   const ctx=await getAccessContext();
   const {data:network}=await ctx.supabase.from("networks").select("id").eq("slug","worship").single();
@@ -63,59 +51,61 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
     </AppShell>;
   }
 
-  const [
-    {data:items},{data:memberProfiles},{data:schedules},{data:songs},
-    {data:assignments},{data:scheduleSongs},{data:rehearsals},{data:responses},{data:unavailability},{data:executions}
-  ]=await Promise.all([
-    ctx.supabase.from("worship_items").select("id,item_type,title,body,starts_at,external_url,created_at").order("starts_at",{ascending:true}).order("created_at",{ascending:false}),
-    ctx.supabase.from("worship_member_profiles").select("id,membership_id,group_code,roles,notes,active"),
-    ctx.supabase.from("worship_schedules").select("*").order("starts_at",{ascending:true}).limit(50),
-    ctx.supabase.from("worship_songs").select("*").eq("active",true).order("title"),
-    ctx.supabase.from("worship_schedule_members").select("*").order("created_at"),
-    ctx.supabase.from("worship_schedule_songs").select("*").order("position"),
-    ctx.supabase.from("worship_rehearsals").select("*").order("starts_at",{ascending:true}).limit(50),
-    ctx.supabase.from("worship_assignment_responses").select("assignment_id,response_status,note,responded_at"),
-    ctx.supabase.from("worship_member_unavailability").select("id,membership_id,starts_on,ends_on,reason,created_at").order("starts_on"),
-    ctx.supabase.from("worship_song_executions").select("id,schedule_id,song_id,key_used,version_used,confirmed_at,worship_schedules!inner(title,starts_at,status)"),
-  ]);
+  const memberView = !canLead || qs.view === "mine";
+  const memberId = membership?.id;
+  const now = new Date();
+  const scheduleFields = "id,title,starts_at,call_time,group_code,notes,location,publication_state";
+  const scheduleQuery = memberView
+    ? memberId
+      ? ctx.supabase.from("worship_schedules")
+        .select(`${scheduleFields},worship_schedule_members!inner(membership_id)` as const)
+        .eq("worship_schedule_members.membership_id", memberId)
+        .eq("publication_state", "published")
+      : null
+    : ctx.supabase.from("worship_schedules").select(scheduleFields);
+  const { data: schedules, error: scheduleError } = scheduleQuery
+    ? await scheduleQuery.gte("starts_at", now.toISOString()).in("status", ["planned", "confirmed"])
+      .order("starts_at").limit(50)
+    : { data: [], error: null };
+  const upcomingSchedules = schedules ?? [];
+  const scheduleIds = upcomingSchedules.map(schedule => schedule.id);
+  const emptyList = { data: [], error: null };
+  const assignmentQuery = ctx.supabase.from("worship_schedule_members")
+    .select("id,schedule_id,role,worship_assignment_responses(response_status,note)");
+  const [{ data: assignments, error: assignmentError }, { data: scheduleSongs, error: songError }] = scheduleIds.length
+    ? await Promise.all([
+      (memberView ? assignmentQuery.eq("membership_id", memberId) : assignmentQuery)
+        .in("schedule_id", scheduleIds).order("created_at"),
+      ctx.supabase.from("worship_schedule_songs")
+        .select("id,schedule_id,key_override,worship_songs(title,artist,recommended_key,default_key,chord_url,lyrics_url,youtube_url,spotify_url,apple_music_url,deezer_url)")
+        .in("schedule_id", scheduleIds).order("position"),
+    ])
+    : [emptyList, emptyList];
 
-  const now=Date.now();
-  const upcomingSchedules=(schedules??[]).filter((s:any)=>new Date(s.starts_at).getTime()>=now&&s.status!=="cancelled");
-  const recentPastSchedules=(schedules??[]).filter((s:any)=>new Date(s.starts_at).getTime()<now&&s.status!=="cancelled").slice(-8).reverse();
-  const upcomingRehearsals=(rehearsals??[]).filter((r:any)=>new Date(r.starts_at).getTime()>=now);
-  const myAssignments=(assignments??[]).filter((a:any)=>a.membership_id===membership?.id);
-  const myProfile=(memberProfiles??[]).find((p:any)=>p.membership_id===membership?.id);
-  const todayKey=lisbonDateKey(new Date());
-  const myUnavailability=(unavailability??[]).filter((u:any)=>u.membership_id===membership?.id&&u.ends_on>=todayKey);
-  const conflictsFor=(membershipId:string,scheduleStart:string)=>{
-    const date=lisbonDateKey(scheduleStart);
-    return (unavailability??[]).filter((u:any)=>u.membership_id===membershipId&&u.starts_on<=date&&u.ends_on>=date);
-  };
+  const responseByAssignment = new Map((assignments ?? []).map(assignment => {
+    const response = assignment.worship_assignment_responses;
+    return [assignment.id, Array.isArray(response) ? response[0] : response];
+  }));
+  const scheduleDataError = scheduleError || assignmentError || songError;
 
-  if(!canLead){
-    const memberScheduleIds=new Set(myAssignments.map((a:any)=>a.schedule_id));
-    const memberSchedules=upcomingSchedules.filter((schedule:any)=>memberScheduleIds.has(schedule.id));
-    const memberSongsById=new Map((songs??[]).map((song:any)=>[song.id,song]));
-    const memberResponseByAssignment=new Map((responses??[]).map((row:any)=>[row.assignment_id,row]));
-    const relevantRehearsals=upcomingRehearsals.filter((r:any)=>!r.schedule_id||memberScheduleIds.has(r.schedule_id));
-    const memberReminders:any[]=[];
-    for(const schedule of memberSchedules){
-      const assignment=myAssignments.find((a:any)=>a.schedule_id===schedule.id);
-      const response=assignment?memberResponseByAssignment.get(assignment.id) as any:null;
-      const hoursUntil=(new Date(schedule.starts_at).getTime()-Date.now())/3600000;
-      const setlist=(scheduleSongs??[]).filter((x:any)=>x.schedule_id===schedule.id);
-      if(assignment&&!response) memberReminders.push({kind:"action",title:"Confirmação pendente",body:schedule.title+" · responde se podes servir.",href:"#schedule-"+schedule.id});
-      if(hoursUntil>=0&&hoursUntil<=48) memberReminders.push({kind:"soon",title:"Culto nas próximas 48h",body:schedule.title+" · "+new Date(schedule.starts_at).toLocaleString("pt-PT"),href:"#schedule-"+schedule.id});
-      if(setlist.length===0) memberReminders.push({kind:"info",title:"Repertório ainda não publicado",body:schedule.title+" ainda não tem músicas definidas.",href:"#schedule-"+schedule.id});
-    }
-    for(const rehearsal of relevantRehearsals){
-      const hoursUntil=(new Date(rehearsal.starts_at).getTime()-Date.now())/3600000;
-      if(hoursUntil>=0&&hoursUntil<=48) memberReminders.push({kind:"soon",title:"Ensaio nas próximas 48h",body:rehearsal.title+" · "+new Date(rehearsal.starts_at).toLocaleString("pt-PT"),href:"#rehearsals"});
-    }
-
+  if (memberView) {
+    const [{ data: rehearsals }, { data: unavailability }] = await Promise.all([
+      scheduleIds.length
+        ? ctx.supabase.from("worship_rehearsals").select("schedule_id,starts_at,location")
+          .in("schedule_id", scheduleIds).order("starts_at")
+        : emptyList,
+      memberId
+        ? ctx.supabase.from("worship_member_unavailability").select("id,starts_on,ends_on,reason")
+          .eq("membership_id", memberId).gte("ends_on", worshipDateKey(now)).order("starts_on")
+        : emptyList,
+    ]);
+    const memberSchedules = upcomingSchedules;
+    const myUnavailability = unavailability ?? [];
     return <AppShell title="Meu Louvor" active="/worship" email={ctx.email} variant="worship-member">
-      {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
+      {qs.message&&<div className="notice" role="status" style={{marginBottom:16}}>{qs.message}</div>}
+      {scheduleDataError&&<p className="notice warn" role="status">Não foi possível carregar todos os dados das escalas. Tenta novamente.</p>}
       <div className="member-readonly">
+        {canLead&&<div className="button-row" style={{marginBottom:16}}><Link className="button" href="/worship">← Voltar à gestão</Link></div>}
         <section className="hero-card">
           <p className="eyebrow">ÁREA DO INTEGRANTE</p>
           <h2>As tuas próximas participações.</h2>
@@ -123,56 +113,75 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
           <div className="button-row" style={{marginTop:18}}>
             <a className="button primary" href="#my-schedules">Ver minhas escalas</a>
             <a className="button" href="/worship/substitutions">Pedir ou aceitar troca</a>
-            <a className="button" href="#my-availability">Indicar indisponibilidade</a>
+            <a className="button" href="/worship/repertoire">Ver repertório</a>
           </div>
         </section>
 
         <div id="my-schedules" className="section-title"><div><p className="eyebrow">ESCALAS</p><h2>Minhas próximas participações</h2></div><span className="muted small">Definidas pela gestão do Louvor</span></div>
-        <div className="list">{memberSchedules.length===0?<div className="empty">Não tens nenhuma escala futura atribuída.</div>:memberSchedules.map((schedule:any)=>{
-          const assignment=myAssignments.find((a:any)=>a.schedule_id===schedule.id);
-          const response=assignment?memberResponseByAssignment.get(assignment.id) as any:null;
-          const setlist=(scheduleSongs??[]).filter((x:any)=>x.schedule_id===schedule.id).sort((a:any,b:any)=>a.position-b.position);
-          const rehearsal=(rehearsals??[]).find((r:any)=>r.schedule_id===schedule.id);
+        <div className="list">{memberSchedules.length===0?<div className="empty">Não tens nenhuma escala futura atribuída.</div>:memberSchedules.map(schedule=>{
+          const myRoles = (assignments ?? []).filter(assignment => assignment.schedule_id === schedule.id);
+          const setlist = (scheduleSongs ?? []).filter(item => item.schedule_id === schedule.id);
+          const rehearsal = (rehearsals ?? []).find(item => item.schedule_id === schedule.id);
           return <article className="card" id={"schedule-"+schedule.id} key={schedule.id}>
             <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
               <div>
-                <div className="button-row"><span className="pill gold">Grupo {schedule.group_code??myProfile?.group_code??"—"}</span><span className="pill ok">{roleLabel(assignment?.role)}</span></div>
+                {schedule.group_code&&<span className="pill gold">Grupo {schedule.group_code}</span>}
                 <h3 style={{fontSize:22,margin:"10px 0 5px"}}>{schedule.title}</h3>
-                <div className="muted small">{new Date(schedule.starts_at).toLocaleString("pt-PT")}{schedule.call_time?" · chegada "+new Date(schedule.call_time).toLocaleString("pt-PT"):""}{schedule.location?" · "+schedule.location:""}</div>
+                <div className="muted small">{formatWorshipDateTime(schedule.starts_at)}{schedule.call_time?" · chegada "+formatWorshipDateTime(schedule.call_time):""}{schedule.location?" · "+schedule.location:""}</div>
               </div>
-              <div>{response&&<span className={response.response_status==="confirmed"?"pill ok":"pill gold"}>{response.response_status==="confirmed"?"confirmado":"indisponível"}</span>}</div>
+              {schedule.publication_state==="published"&&<a className="button" href={"/worship/calendar?schedule="+encodeURIComponent(schedule.id)}>Adicionar ao calendário</a>}
             </div>
             {schedule.notes&&<p className="muted" style={{marginTop:14}}>{schedule.notes}</p>}
-            {rehearsal&&<div className="notice" style={{marginTop:14}}>Ensaio: {new Date(rehearsal.starts_at).toLocaleString("pt-PT")}{rehearsal.location?" · "+rehearsal.location:""}</div>}
-            {assignment&&<div className="card" style={{marginTop:14}}>
-              <p className="eyebrow">MINHA RESPOSTA</p>
-              <div className="button-row">
-                <form action={respondToWorshipAssignment}>
-                  <input type="hidden" name="assignmentId" value={assignment.id}/>
-                  <input type="hidden" name="responseStatus" value="confirmed"/>
-                  <SubmitButton className="button primary" pendingText="A confirmar…">Confirmar presença</SubmitButton>
-                </form>
-                <form action={respondToWorshipAssignment} className="button-row">
-                  <input type="hidden" name="assignmentId" value={assignment.id}/>
-                  <input type="hidden" name="responseStatus" value="declined"/>
-                  <input name="note" className="inline-input" placeholder="Motivo opcional"/>
-                  <SubmitButton className="button danger" pendingText="A registar…">Não posso servir</SubmitButton>
-                </form>
-                <a className="button" href={"/worship/substitutions?schedule="+schedule.id+"#request-change"}>Procurar substituto</a>
-              </div>
-              {response&&<div className="muted small" style={{marginTop:10}}>Resposta atual: {response.response_status==="confirmed"?"Confirmado":"Não disponível"}{response.note?" · "+response.note:""}</div>}
-            </div>}
+            {rehearsal&&<div className="notice" style={{marginTop:14}}>Ensaio: {formatWorshipDateTime(rehearsal.starts_at)}{rehearsal.location?" · "+rehearsal.location:""}</div>}
+            {myRoles.map(assignment => {
+              const response = responseByAssignment.get(assignment.id);
+              const status = worshipResponseStatus(response?.response_status);
+              return <div className="card" key={assignment.id} style={{marginTop:14}}>
+                <div className="button-row">
+                  <strong>{roleLabel(assignment.role)}</strong>
+                  <span className={status==="confirmed"?"pill ok":"pill gold"}>
+                    {status==="confirmed"?"Presença confirmada":status==="declined"?"Indisponível":"Resposta pendente"}
+                  </span>
+                </div>
+                <div className="button-row">
+                  <form action={respondToWorshipAssignment}>
+                    <input type="hidden" name="assignmentId" value={assignment.id}/>
+                    <input type="hidden" name="responseStatus" value="confirmed"/>
+                    <SubmitButton className="button primary" pendingText="A confirmar…">Confirmar presença</SubmitButton>
+                  </form>
+                  <form action={respondToWorshipAssignment} className="button-row">
+                    <input type="hidden" name="assignmentId" value={assignment.id}/>
+                    <input type="hidden" name="responseStatus" value="declined"/>
+                    <input name="note" className="inline-input" aria-label="Motivo da indisponibilidade (opcional)" placeholder="Motivo opcional"/>
+                    <SubmitButton className="button danger" pendingText="A registar…">Não posso servir</SubmitButton>
+                  </form>
+                  <a className="button" href={"/worship/substitutions?schedule="+schedule.id+"#request-change"}>Procurar substituto</a>
+                </div>
+                {response?.note&&<p className="muted small" style={{marginTop:10}}>Motivo indicado: {response.note}</p>}
+              </div>;
+            })}
+            <p className="muted small">Alterações à escala não atualizam automaticamente o evento importado no calendário.</p>
             <div className="card" style={{marginTop:14}}>
               <p className="eyebrow">REPERTÓRIO DESTA ESCALA</p>
-              <ol>{setlist.length===0?<li className="muted">A gestão ainda não publicou músicas para esta escala.</li>:setlist.map((item:any)=>{
-                const song=memberSongsById.get(item.song_id) as any;
-                const key=item.key_override||song?.recommended_key||song?.default_key;
-                return <li key={item.id} style={{marginBottom:9}}><strong>{song?.title??"Música"}</strong>{song?.artist?" — "+song.artist:""} <span className="muted small">{key?"· tom "+key:""}</span></li>;
+              <ol>{setlist.length===0?<li className="muted">{songError?"Repertório temporariamente indisponível.":"A gestão ainda não publicou músicas para esta escala."}</li>:setlist.map(item=>{
+                const song = Array.isArray(item.worship_songs) ? item.worship_songs[0] : item.worship_songs;
+                const referenceKey = song?.recommended_key || song?.default_key;
+                const selectedKey = item.key_override || referenceKey;
+                const links = worshipSongResources(song);
+                return <li key={item.id} style={{marginBottom:12}}>
+                  <strong>{song?.title??"Música"}</strong>{song?.artist&&<span className="muted"> · {song.artist}</span>}
+                  <div className="muted small">{referenceKey&&<span>Tom de referência {referenceKey}</span>}{referenceKey&&selectedKey&&" · "}{selectedKey&&<span>Tom neste culto {selectedKey}</span>}</div>
+                  {links.length>0&&<div className="button-row" style={{marginTop:6}}>{links.map(({label,href})=>
+                    <a className="button" key={label} href={href} target="_blank" rel="noreferrer" aria-label={label+" de "+(song?.title??"música")}>{label}</a>
+                  )}</div>}
+                </li>;
               })}</ol>
             </div>
           </article>;
         })}</div>
 
+        <details className="card" style={{marginTop:24}}>
+          <summary style={{cursor:"pointer",padding:"6px 0"}}><strong>Indisponibilidades futuras</strong> <span className="muted small">— opcional, para ajudar a liderança a planear</span></summary>
         <div id="my-availability" className="section-title"><div><p className="eyebrow">DISPONIBILIDADE</p><h2>Quando não posso servir</h2></div><span className="muted small">A liderança verá conflito ao montar a escala.</span></div>
         <div className="grid grid-2">
           <form action={createWorshipUnavailability} className="card form-grid">
@@ -192,84 +201,15 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
           </div>
         </div>
 
-        <div id="rehearsals" className="section-title"><div><p className="eyebrow">ENSAIOS</p><h2>Próximos encontros</h2></div></div>
-        <div className="grid grid-3">{relevantRehearsals.length===0?<div className="empty">Nenhum ensaio futuro publicado.</div>:relevantRehearsals.map((r:any)=><article className="card" key={r.id}><span className="pill gold">ensaio</span><h3>{r.title}</h3><p className="muted">{new Date(r.starts_at).toLocaleString("pt-PT")}{r.location?" · "+r.location:""}</p>{r.notes&&<p>{r.notes}</p>}</article>)}</div>
 
-        <div className="section-title"><div><p className="eyebrow">AVISOS</p><h2>Informações da liderança</h2></div></div>
-        <div className="list">{(items??[]).length===0?<div className="empty">Nenhum aviso publicado.</div>:(items??[]).map((item:any)=><article className="list-row" key={item.id}><div><span className="pill">{item.item_type}</span><h3 style={{marginTop:8}}>{item.title}</h3><span className="muted small">{item.body}</span></div>{item.external_url&&<a className="button" href={item.external_url} target="_blank" rel="noreferrer">Abrir</a>}</article>)}</div>
+        </details>
       </div>
     </AppShell>;
   }
 
-  const directory=canLead?(await ctx.supabase.rpc("worship_member_directory")).data??[]:[];
-  const directoryByMembership=new Map((directory??[]).map((m:any)=>[m.membership_id,m]));
-  const profilesByMembership=new Map((memberProfiles??[]).map((p:any)=>[p.membership_id,p]));
-  const songsById=new Map((songs??[]).map((s:any)=>[s.id,s]));
-  const responseByAssignment=new Map((responses??[]).map((r:any)=>[r.assignment_id,r]));
-  const executionKeys=new Set((executions??[]).map((e:any)=>e.schedule_id+"|"+e.song_id));
-  const usageBefore=(songId:string,reference:string)=>{
-    const end=new Date(reference);
-    const start=new Date(end);
-    start.setMonth(start.getMonth()-4);
-    const rows=(executions??[]).filter((e:any)=>{
-      const schedule=(e as any).worship_schedules;
-      if(e.song_id!==songId||!schedule||schedule.status!=="completed") return false;
-      const when=new Date(schedule.starts_at);
-      return when>=start&&when<end;
-    });
-    rows.sort((a:any,b:any)=>new Date((b as any).worship_schedules.starts_at).getTime()-new Date((a as any).worship_schedules.starts_at).getTime());
-    return {count:rows.length,last:rows[0]??null};
-  };
-
-  const recommendedSongsForSchedule=(schedule:any)=>{
-    const serviceType=String(schedule.service_type??"").trim().toLocaleLowerCase("pt-PT");
-    const serviceThemes=((schedule.themes??[]) as string[]).length?(schedule.themes??[]):schedule.theme?[schedule.theme]:[];
-    return [...(songs??[])].map((song:any)=>{
-      const folders=(Array.isArray(song.service_types)?song.service_types:[]).map((x:string)=>x.toLocaleLowerCase("pt-PT"));
-      const themes=(Array.isArray(song.themes)?song.themes:[]).map((x:string)=>x.toLocaleLowerCase("pt-PT"));
-      const folderMatch=Boolean(serviceType)&&folders.some((x:string)=>x===serviceType||x.includes(serviceType)||serviceType.includes(x));
-      const themeMatches=serviceThemes.filter((t:string)=>themes.includes(t.toLocaleLowerCase("pt-PT"))).length;
-      const usage=usageBefore(song.id,schedule.starts_at);
-      const score=(folderMatch?100:0)+(themeMatches*25)-Math.min(usage.count,20);
-      return {song,usage,folderMatch,themeMatches,score};
-    }).sort((a:any,b:any)=>b.score-a.score||a.usage.count-b.usage.count||String(a.song.title).localeCompare(String(b.song.title),"pt-PT"));
-  };
-
-  // O diretório é suficiente para a gestão diária. Dados da Academy são consultados na respetiva área.
-  const memberMetrics=(directory??[]).map((m:any)=>({...m,profile:profilesByMembership.get(m.membership_id)}));
-
-  const selectedMemberGroup=(qs.memberGroup??"").trim();
-  const selectedMemberRole=(qs.memberRole??"").trim();
-  const filteredMemberMetrics=memberMetrics.filter((m:any)=>{
-    const group=String(m.profile?.group_code??"");
-    const roles=Array.isArray(m.profile?.roles)?m.profile.roles:[];
-    return (!selectedMemberGroup||group===selectedMemberGroup)&&(!selectedMemberRole||roles.includes(selectedMemberRole));
-  });
-  const activeMemberMetrics=memberMetrics.filter((m:any)=>m.status==="active");
-  const groupCounts=Object.fromEntries(["A","B","C","D"].map(group=>[group,activeMemberMetrics.filter((m:any)=>m.profile?.group_code===group).length]));
-  const leaderReminders:any[]=[];
-  for(const schedule of upcomingSchedules){
-    const people=(assignments??[]).filter((a:any)=>a.schedule_id===schedule.id);
-    const setlist=(scheduleSongs??[]).filter((x:any)=>x.schedule_id===schedule.id);
-    const pendingResponses=people.filter((a:any)=>!responseByAssignment.get(a.id)).length;
-    const rehearsal=(rehearsals??[]).find((r:any)=>r.schedule_id===schedule.id);
-    if(people.length===0) leaderReminders.push({title:"Equipa por definir",body:schedule.title+" ainda não tem ninguém escalado."});
-    if(setlist.length===0) leaderReminders.push({title:"Repertório por definir",body:schedule.title+" ainda não tem músicas."});
-    if(pendingResponses>0) leaderReminders.push({title:"Respostas pendentes",body:schedule.title+" · "+pendingResponses+" pessoa"+(pendingResponses===1?"":"s")+" sem resposta."});
-    if(!rehearsal) leaderReminders.push({title:"Ensaio não associado",body:schedule.title+" ainda não tem ensaio vinculado."});
-  }
-  for(const schedule of recentPastSchedules){
-    if(schedule.status!=="completed"){
-      leaderReminders.push({
-        title:"Fecho pós-culto pendente",
-        body:schedule.title+" · "+new Date(schedule.starts_at).toLocaleString("pt-PT")+" ainda não tem repertório e presenças fechados.",
-        href:"#post-service"
-      });
-    }
-  }
-
   return <AppShell title="Gestão do Louvor" active="/worship" email={ctx.email} variant="worship-leader">
     {qs.message&&<div className="notice" role="status" style={{marginBottom:16}}>{qs.message}</div>}
+    {scheduleDataError&&<p className="notice warn" role="status">Não foi possível carregar todos os dados das escalas. Tenta novamente.</p>}
     <section className="hero-card">
       <p className="eyebrow">MINISTÉRIO DE LOUVOR · GESTÃO</p>
       <h2>O que precisa de fazer?</h2>
@@ -277,6 +217,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
       <div className="button-row" style={{marginTop:18}}>
         <a className="button primary" href="/worship/schedules/new">+ Nova escala</a>
         <a className="button" href="/worship/repertoire">Gerir músicas</a>
+        <a className="button" href="/worship/team">Equipa e grupos</a>
         <a className="button" href="/worship/substitutions">Trocas</a>
       </div>
     </section>
@@ -284,16 +225,22 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
       <div className="section-title"><div><p className="eyebrow">ESCALAS</p><h2 id="leader-schedules-heading">Próximos cultos</h2></div><span className="muted small">{upcomingSchedules.length} agendado{upcomingSchedules.length===1?"":"s"}</span></div>
       <div className="list">
         {upcomingSchedules.length===0?<div className="card"><p>Ainda não existem escalas futuras.</p><Link className="button primary" href="/worship/schedules/new">Criar a primeira escala</Link></div>
-          :upcomingSchedules.map((schedule:any)=>{
-          const team=(assignments??[]).filter((a:any)=>a.schedule_id===schedule.id);
-          const confirmed=team.filter((a:any)=>(responses??[]).some((r:any)=>r.assignment_id===a.id&&r.response_status==="confirmed")).length;
-          const musicCount=(scheduleSongs??[]).filter((s:any)=>s.schedule_id===schedule.id).length;
+          :upcomingSchedules.map(schedule=>{
+          const team=(assignments??[]).filter(assignment=>assignment.schedule_id===schedule.id);
+          const counts = { confirmed: 0, declined: 0, pending: 0 };
+          for (const assignment of team) {
+            counts[worshipResponseStatus(responseByAssignment.get(assignment.id)?.response_status)]++;
+          }
+          const musicCount=(scheduleSongs??[]).filter(song=>song.schedule_id===schedule.id).length;
           return <article className="card worship-service-card" key={schedule.id}>
             <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
               <div>
                 <div className="button-row"><span className="pill gold">Grupo {schedule.group_code??"—"}</span><span className={schedule.publication_state==="published"?"pill ok":"pill"}>{schedule.publication_state==="published"?"Publicada":"Por publicar"}</span></div>
                 <h3>{schedule.title}</h3>
-                <p className="muted small">{new Date(schedule.starts_at).toLocaleString("pt-PT")} · {team.length} pessoas · {confirmed} confirmadas · {musicCount} músicas</p>
+                <p className="muted small">{formatWorshipDateTime(schedule.starts_at)} · {team.length} atribuições · {musicCount} músicas</p>
+                {schedule.publication_state==="published"&&team.length>0&&<p className="muted small">
+                  {counts.confirmed} confirmadas · {counts.pending} pendentes · {counts.declined} indisponíveis
+                </p>}
               </div>
               <div className="button-row">
                 <a className="button primary" href={"/worship/schedules/new?schedule="+schedule.id+"&step=participants"}>Gerir escala</a>
@@ -304,76 +251,13 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         })}
       </div>
     </section>
-    <details className="card worship-advanced" style={{marginTop:26}}>
-      <summary><strong>Gerir equipa e configurações</strong><span className="muted small">Integrantes, grupos, formação e opções menos frequentes</span></summary>
-      <div className="button-row" style={{margin:"18px 0"}}>
-        <Link className="button" href="/worship/band-rotation">Banda e backups</Link>
-        <Link className="button" href="/worship/rotacao">Grupos vocais</Link>
-        <Link className="button" href="/worship/import">Importar membros</Link>
-        <Link className="button" href="/worship/reports">Relatórios</Link>
-        <Link className="button" href="/worship/themes">Temas</Link>
-        <Link className="button" href="/academy">Academy</Link>
+    <section className="card" style={{marginTop:24}}>
+      <h2>Equipa e grupos</h2>
+      <p className="muted">Adiciona integrantes, organiza os grupos A–D, define funções e associa backups numa única página.</p>
+      <div className="button-row">
+        <Link className="button primary" href="/worship/team">Gerir equipa e backups</Link>
+        <Link className="button" href="/worship?view=mine">Ver como integrante</Link>
       </div>
-      <div className="section-title"><div><p className="eyebrow">EQUIPA</p><h2>Gerir integrantes</h2></div><span className="muted small">{activeMemberMetrics.length} membros ativos</span></div>
-      <div className="grid grid-4" style={{marginBottom:16}}>
-        {["A","B","C","D"].map(group=><article className="card metric" key={group}><span>Grupo {group}</span><strong>{groupCounts[group]??0}</strong></article>)}
-      </div>
-      <form method="get" className="card form-grid" style={{marginBottom:16}}>
-        <div className="grid grid-3">
-          <div className="field"><label>Grupo</label><select name="memberGroup" defaultValue={selectedMemberGroup}><option value="">Todos</option>{["A","B","C","D"].map(group=><option key={group} value={group}>Grupo {group}</option>)}</select></div>
-          <div className="field"><label>Função</label><select name="memberRole" defaultValue={selectedMemberRole}><option value="">Todas</option>{roleOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div>
-          <div className="button-row" style={{alignItems:"end"}}><button className="button primary">Filtrar equipa</button>{(selectedMemberGroup||selectedMemberRole)&&<Link className="button" href="/worship">Limpar</Link>}</div>
-        </div>
-      </form>
-      <div className="list">{filteredMemberMetrics.map((m:any)=><details className="card" key={m.membership_id}>
-        <summary style={{cursor:"pointer"}}>
-          <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
-            <div><div className="button-row">{m.profile?.group_code&&<span className="pill gold">Grupo {m.profile.group_code}</span>}{(m.profile?.roles??[]).map((role:string)=><span className="pill" key={role}>{roleLabel(role)}</span>)}</div><h3 style={{margin:"8px 0 4px"}}>{m.display_name||m.email}</h3><span className="muted small">{m.email} · {m.role} · {m.status}</span></div>
-          </div>
-        </summary>
-        <div className="button-row" style={{marginTop:12}}>
-          {m.status==="pending"&&<><form action={decideWorship}><input type="hidden" name="membershipId" value={m.membership_id}/><input type="hidden" name="decision" value="approve"/><SubmitButton className="button primary" pendingText="A aprovar…">Aprovar</SubmitButton></form><form action={decideWorship}><input type="hidden" name="membershipId" value={m.membership_id}/><input type="hidden" name="decision" value="reject"/><SubmitButton className="button" pendingText="A rejeitar…">Rejeitar</SubmitButton></form></>}
-          {m.status==="active"&&<form action={decideWorship}><input type="hidden" name="membershipId" value={m.membership_id}/><input type="hidden" name="decision" value="revoke"/><SubmitButton className="button danger" pendingText="A revogar…">Revogar acesso</SubmitButton></form>}
-        </div>
-
-        {m.status==="active"&&<>
-          <form action={saveWorshipMemberProfile} className="form-grid" style={{marginTop:16}}>
-            <input type="hidden" name="membershipId" value={m.membership_id}/>
-            <div className="grid grid-3">
-              <div className="field"><label>Grupo</label><select name="groupCode" defaultValue={m.profile?.group_code??""}><option value="">Sem grupo</option>{["A","B","C","D"].map(g=><option key={g}>{g}</option>)}</select></div>
-              <div className="field"><label>Funções</label><input name="roles" defaultValue={(m.profile?.roles??[]).join(", ")} placeholder="cantor_principal, backing_vocal"/></div>
-              <div className="field"><label>Notas</label><input name="notes" defaultValue={m.profile?.notes??""}/></div>
-            </div>
-            <SubmitButton className="button" pendingText="A guardar…">Guardar perfil do ministério</SubmitButton>
-          </form>
-        </>}
-      </details>)}</div>
-
-      <div className="grid grid-2" style={{marginTop:18}}>
-        <div className="card">
-          <p className="eyebrow">CRIAR MEMBRO</p>
-          <h3>Adicionar diretamente ao Ministério de Louvor</h3>
-          <p className="muted small">O membro fica ativo imediatamente. Para participar das escalas e aceder ao portal, selecione uma conta já existente.</p>
-          <form action={createWorshipMember} className="form-grid">
-            <div className="field"><label>Conta do portal</label><input name="email" type="email" required placeholder="email@exemplo.com"/><span className="muted small">Use o email da conta já criada no Portal Reviver.</span></div>
-            <div className="grid grid-2">
-              <div className="field"><label>Papel</label><select name="role"><option value="member">Membro</option>{ctx.isAdmin&&<option value="leader">Líder</option>}</select></div>
-              <div className="field"><label>Grupo</label><select name="groupCode"><option value="">Sem grupo</option>{["A","B","C","D"].map(g=><option key={g}>{g}</option>)}</select></div>
-            </div>
-            <div className="field"><label>Funções</label><input name="roles" placeholder="Ex.: cantor_principal, backing_vocal, teclado"/></div>
-            <div className="field"><label>Notas</label><input name="notes" placeholder="Observações internas opcionais"/></div>
-            <SubmitButton className="button primary" pendingText="A criar membro…">Criar membro</SubmitButton>
-          </form>
-        </div>
-        <div className="card">
-          <p className="eyebrow">FORMAÇÃO POR FUNÇÃO</p>
-          <h3>Academy integrada à operação</h3>
-          <p className="muted">Use o progresso acima para identificar lacunas. Voz principal, backing vocals, instrumentos, X32 e iluminação já têm trilhas próprias na Academy.</p>
-          <Link className="button primary" href="/academy">Abrir formação</Link>
-        </div>
-      </div>
-
-
-    </details>
+    </section>
   </AppShell>;
 }
