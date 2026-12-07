@@ -192,3 +192,139 @@ button.pill:active{transform:scale(.97)}
 .worship-service-card>.list-row{gap:18px;flex-wrap:wrap}
 .worship-focused{border-color:var(--gold)!important;box-shadow:0 0 0 1px var(--gold)}
 @media(max-width:720px){.worship-service-card .button-row{width:100%}.worship-service-card .button-row>.button{flex:1 1 150px;text-align:center}}
+
+
+/* Reviver Louvor UI v5 — light, focused scheduling workspace.
+   Layout conventions informed by public LouveApp demonstrations; original Reviver branding. */
+.worship-shell{
+  --bg:#f7f8fc;--surface:#ffffff;--card:#ffffff;--text:#24283b;
+  --muted:#6d7286;--border:#e6e8f1;--gold:#555bc6;--gold-soft:#eff0ff;
+  --danger:#c44767;--ok:#23846d;
+  background:var(--bg);color:var(--text);min-height:100vh;
+  grid-template-columns:238px minmax(0,1fr);
+}
+body[data-worship-theme="dark"] .worship-shell{
+  --bg:#111320;--surface:#191d2d;--card:#1d2234;--text:#f3f4fd;
+  --muted:#abb0c2;--border:#353a50;--gold:#a6aaff;--gold-soft:#292e52;
+  --danger:#ef8399;--ok:#64caa8;
+}
+.worship-shell .sidebar{background:var(--surface);padding:26px 15px 20px;box-shadow:4px 0 25px rgba(32,38,86,.025);z-index:5}
+.worship-shell .worship-brand{display:flex;align-items:center;gap:12px;padding:0 12px 24px}
+.worship-shell .brand-mark{margin:0;width:42px;height:42px;border-radius:13px;background:#4249a8;color:#fff;box-shadow:0 8px 18px rgba(76,84,181,.18);flex-shrink:0}
+.worship-shell .sidebar-title{font-size:23px;margin:1px 0 0;letter-spacing:-.04em}
+.worship-shell .worship-brand .eyebrow{font-size:9px;letter-spacing:.13em;margin:0;color:var(--muted)}
+.worship-shell .worship-nav-caption{margin:6px 12px 12px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.14em}
+.worship-shell .sidebar-nav{gap:4px}
+.worship-shell .nav-item{gap:13px;padding:11px 13px;border-radius:11px;font-size:13px;font-weight:650;min-height:43px}
+.worship-shell .nav-item.active{color:var(--gold);background:var(--gold-soft);font-weight:800}
+.worship-shell .nav-item:hover{background:var(--gold-soft);color:var(--gold)}
+.worship-shell .sidebar-footer{padding:10px 12px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.worship-shell .worship-back-link{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px;padding:7px 0}
+.worship-shell .app-main{max-width:1450px;width:100%;margin:0 auto;padding:29px clamp(22px,3vw,48px) 65px}
+.worship-shell .page-header{align-items:center;margin-bottom:26px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+.worship-shell .page-header h1{font-size:clamp(25px,2.4vw,36px);letter-spacing:-.045em;line-height:1.15;margin:6px 0 0}
+.worship-shell .eyebrow{letter-spacing:.1em;font-size:10px;color:var(--gold)}
+.worship-shell .hero-card{min-height:unset;padding:24px 28px;border-radius:18px;background:linear-gradient(112deg,var(--card),var(--gold-soft));box-shadow:0 4px 22px rgba(48,55,120,.035)}
+.worship-shell .hero-card h2{font-size:clamp(21px,2.4vw,30px);letter-spacing:-.04em;margin:5px 0 9px}
+.worship-shell .hero-card p{line-height:1.5;margin:6px 0}
+.worship-shell .card{border-radius:16px;box-shadow:0 3px 12px rgba(47,54,112,.03)}
+.worship-shell .button{border-radius:10px;min-height:40px;padding:10px 15px;font-size:13px;font-weight:700}
+.worship-shell .button.primary{color:#fff;background:#4f56b9;border-color:#4f56b9;box-shadow:0 5px 13px rgba(79,86,185,.11)}
+.worship-shell .button.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,var(--border))}
+.worship-shell .pill{border-radius:999px;font-size:11px;letter-spacing:0;padding:5px 10px}
+.worship-shell .pill.gold{background:var(--gold-soft);color:var(--gold)}
+.worship-shell .pill.ok{background:#e5f7ef;color:#217758}
+.worship-shell .section-title{margin:24px 0 14px}
+.worship-shell .section-title h2{font-size:21px;letter-spacing:-.025em}
+.worship-shell .section-title h3{font-size:17px}
+.worship-shell .field input,.worship-shell .field textarea,.worship-shell .field select,.worship-shell .inline-input{
+  background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;
+}
+.worship-shell .list-row{background:transparent}
+.worship-shell .grid-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.worship-shell .metric strong{font-size:29px;color:var(--gold);margin-top:5px}
+.worship-shell details.card>summary{list-style:none;cursor:pointer}
+.worship-shell details.card>summary::-webkit-details-marker{display:none}
+.worship-shell details.card>summary::after{content:"⌄";float:right;color:var(--gold);font-size:18px;margin-top:-22px}
+.worship-shell details.card[open]>summary::after{content:"⌃"}
+.worship-shell .worship-service-card{padding:0;overflow:hidden}
+.worship-shell .worship-service-card>.list-row{display:flex;gap:16px;padding:16px 18px!important;align-items:center}
+.worship-shell .worship-service-card h3{font-size:16px;letter-spacing:-.01em;margin:5px 0}
+.worship-shell .worship-service-card .button-row{align-items:center}
+.worship-shell .worship-service-details{min-width:0;flex:1}
+.worship-shell .worship-service-date{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;min-width:61px;width:61px;height:68px;border:1px solid var(--border);border-radius:11px;background:var(--gold-soft);color:var(--gold)}
+.worship-shell .worship-service-date strong{font-size:24px;line-height:1.1}
+.worship-shell .worship-service-date span{font-size:10px;font-weight:800;letter-spacing:.1em}
+.worship-shell .worship-service-date small{font-size:9px;color:var(--muted)}
+.worship-shell .worship-service-progress{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0 0}
+.worship-shell .worship-service-progress span{display:inline-flex;align-items:center;gap:5px;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:4px 8px;font-size:11px;color:var(--muted)}
+.worship-shell .worship-section-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.worship-shell .worship-quick-actions{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+.worship-shell .worship-quick-actions .button{min-height:38px}
+.worship-shell .worship-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0 22px}
+.worship-shell .worship-tabs a{display:inline-flex;align-items:center;gap:8px;padding:10px 15px;border:1px solid var(--border);border-radius:11px;background:var(--card);font-weight:700;font-size:12px;color:var(--muted)}
+.worship-shell .worship-tabs a.active,.worship-shell .worship-tabs a[aria-current="page"]{background:var(--gold-soft);border-color:color-mix(in srgb,var(--gold) 40%,var(--border));color:var(--gold)}
+.worship-shell .member-readonly>section.hero-card{background:var(--card)}
+.worship-shell .member-readonly>.list>.card{border-left:3px solid var(--gold)}
+.worship-shell .member-readonly>.list>.card>.list-row{gap:15px}
+.worship-shell .theme-switch{flex-shrink:0}
+@media(max-width:1100px){
+  .worship-shell .grid-5{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:980px){
+  .worship-shell{grid-template-columns:210px minmax(0,1fr)}
+}
+@media(max-width:720px){
+  .worship-shell{display:block}
+  .worship-shell .sidebar{height:auto;position:relative;padding:14px 14px 11px;border-bottom:1px solid var(--border)}
+  .worship-shell .worship-brand{padding:0 5px 12px}
+  .worship-shell .worship-nav-caption{display:none}
+  .worship-shell .sidebar-nav{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}
+  .worship-shell .nav-item{flex-shrink:0;padding:9px 12px;min-height:38px;white-space:nowrap;scroll-snap-align:start}
+  .worship-shell .sidebar-footer{display:none}
+  .worship-shell .app-main{padding:20px 14px 50px}
+  .worship-shell .page-header{gap:12px;align-items:center;margin-bottom:18px}
+  .worship-shell .page-header h1{font-size:24px}
+  .worship-shell .hero-card{padding:21px 17px}
+  .worship-shell .grid-5{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .worship-shell .worship-service-card>.list-row{align-items:flex-start}
+  .worship-shell .worship-service-card .button-row>.button{width:auto;flex:1 1 125px}
+  .worship-shell .worship-service-date{min-width:52px;width:52px;height:60px}
+  .worship-shell .worship-service-date strong{font-size:21px}
+}
+
+
+/* Visual Louvor v5: member directory and schedule progress. */
+.worship-shell .worship-person-card{padding:0;overflow:hidden}
+.worship-shell .worship-person-card>summary{padding:15px 19px!important;display:block}
+.worship-shell .worship-person-card[open]>summary{background:var(--gold-soft);border-bottom:1px solid var(--border)}
+.worship-shell .worship-person-card>form,.worship-shell .worship-person-card>.list,.worship-shell .worship-person-card>.section-title,.worship-shell .worship-person-card>.form-grid{margin-left:20px!important;margin-right:20px!important}
+.worship-shell .worship-person-card>.section-title{margin-top:19px}
+.worship-shell .worship-person-card>.form-grid:last-child{margin-bottom:20px!important}
+.worship-shell .worship-person-summary{display:flex;align-items:center;gap:12px;min-width:0}
+.worship-shell .worship-person-summary strong{font-size:14px}
+.worship-shell .worship-person-tags{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px}
+.worship-shell .worship-avatar{display:grid;place-items:center;flex:0 0 42px;height:42px;width:42px;border-radius:50%;background:#dee2ff;color:#454ca1;font-size:12px;font-weight:850;border:2px solid #fff}
+.worship-shell .worship-group-filter .card{padding:15px 17px}
+.worship-shell .worship-group-filter .card strong{font-size:26px}
+.worship-shell .worship-wizard{padding:26px}
+.worship-shell .worship-wizard-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;position:relative}
+.worship-shell .worship-wizard-step{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;text-align:center;padding:11px 6px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--muted);font-size:12px;min-height:88px}
+.worship-shell .worship-wizard-step strong{font-size:12px}
+.worship-shell .worship-wizard-step-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--bg);color:var(--gold);font-size:18px}
+.worship-shell .worship-wizard-step.active,.worship-shell .worship-wizard-step[aria-current="step"]{background:var(--gold-soft);border-color:var(--gold);color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.worship-shell .worship-wizard-step.disabled{opacity:.42;cursor:not-allowed}
+.worship-shell .worship-wizard .metric strong{font-size:18px}
+.worship-shell .member-readonly .worship-service-date{margin-right:8px}
+.worship-shell .member-readonly .card .card{background:var(--bg);box-shadow:none}
+body[data-worship-theme="dark"] .worship-shell .pill.ok{background:#1d443f;color:#83d9bb}
+body[data-worship-theme="dark"] .worship-shell .worship-avatar{background:#3a426a;color:#dde0ff;border-color:#1d2234}
+@media(max-width:720px){
+  .worship-shell .worship-wizard{padding:14px}
+  .worship-shell .worship-wizard-steps{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+  .worship-shell .worship-wizard-step{min-height:73px;padding:8px 2px;font-size:10px;overflow-wrap:anywhere}
+  .worship-shell .worship-wizard-step strong{font-size:9px}
+  .worship-shell .worship-wizard-step-icon{width:26px;height:26px;font-size:15px}
+  .worship-shell .worship-person-card>summary{padding:13px 15px!important}
+  .worship-shell .worship-person-card>form,.worship-shell .worship-person-card>.list,.worship-shell .worship-person-card>.section-title,.worship-shell .worship-person-card>.form-grid{margin-left:12px!important;margin-right:12px!important}
+}

@@ -137,24 +137,23 @@ export default async function NewWorshipSchedulePage({
   return <AppShell title="Nova escala" active="/worship/schedules/new" email={ctx.email} variant="worship-leader">
     {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
     <div className="button-row" style={{marginBottom:18}}>
-      <Link className="button" href="/worship">← Louvor</Link>
+      <Link className="button" href="/worship">← Voltar às escalas</Link>
       {schedule&&<span className="pill gold">{schedule.publication_state==="published"?"Publicada":schedule.publication_state==="approved"?"Aprovada":"Rascunho"}</span>}
     </div>
 
-    <div className="card" style={{maxWidth:920,margin:"0 auto"}}>
-      <nav className="grid grid-5" aria-label="Etapas da escala" style={{marginBottom:24}}>
+    <div className="card worship-wizard" style={{maxWidth:1020,margin:"0 auto"}}>
+      <nav className="worship-wizard-steps" aria-label="Etapas da escala" style={{marginBottom:24}}>
         {[
           ["details","Detalhes","ⓘ"],
           ["participants","Participantes","♟"],
           ["songs","Músicas","♫"],
           ["run-sheet","Roteiro","◷"],
           ["review","Revisão","✓"],
-        ].map(([id,label,icon])=>!schedule&&id!=="details"?<div key={id} className="card muted" aria-disabled="true" style={{textAlign:"center",padding:14,opacity:.45}}><div style={{fontSize:22}}>{icon}</div><strong>{label}</strong><div className="muted small">Crie primeiro a escala</div></div>:<Link
+        ].map(([id,label,icon])=>!schedule&&id!=="details"?<div key={id} className="worship-wizard-step disabled" aria-disabled="true"><div className="worship-wizard-step-icon">{icon}</div><strong>{label}</strong><div className="muted small">Crie primeiro a escala</div></div>:<Link
           href={tabHref(schedule?.id,id)}
           key={id}
           aria-current={step===id?"step":undefined}
-          className={step===id?"card":"card muted"}
-          style={{textAlign:"center",padding:14,textDecoration:"none"}}
+          className={step===id?"worship-wizard-step active":"worship-wizard-step"}
         >
           <div style={{fontSize:22}}>{icon}</div>
           <strong>{label}</strong>
