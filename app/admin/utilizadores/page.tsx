@@ -28,7 +28,7 @@ export default async function UsersAdmin({searchParams}:{searchParams:Promise<{m
   }
 
   const adminCount=allUsers.filter((u:any)=>u.global_role==="admin").length;
-  const canGrantGeneralAdmin=ctx.userId==="37f2f074-89d1-4bac-a7c1-3ec0c71757d0";
+  const canGrantGeneralAdmin=ctx.userId==="b7c1419f-d11e-42a6-a5bd-ed6a15ad19d5";
   const verifiedCount=allUsers.filter((u:any)=>Boolean(u.email_verified_at)).length;
   const mediaCount=new Set((appRoles??[]).map((r:any)=>r.user_id)).size;
 
