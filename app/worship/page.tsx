@@ -119,12 +119,12 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
           <p className="readonly-note">Consulta a tua escala, confirma a presença ou pede uma troca. A liderança organiza os cultos.</p>
           <div className="button-row" style={{marginTop:18}}>
             <a className="button primary" href="#my-schedules">Ver minhas escalas</a>
-            <a className="button" href="/worship/substitutions">Pedir ou aceitar troca</a>
-            <a className="button" href="/worship/repertoire">Ver repertório</a>
+            <a className="button" href="/worship/substitutions?view=mine">Pedir ou aceitar troca</a>
+            <a className="button" href="/worship/repertoire?view=mine">Ver repertório</a>
           </div>
         </section>
 
-        <div className="worship-tabs"><a href="#my-schedules" aria-current="page">Próximas</a><Link href="/worship/repertoire">Repertório</Link><Link href="/worship/substitutions">Trocas</Link></div>
+        <div className="worship-tabs"><a href="#my-schedules" aria-current="page">Próximas</a><Link href="/worship/repertoire?view=mine">Repertório</Link><Link href="/worship/substitutions?view=mine">Trocas</Link></div>
         <div id="my-schedules" className="section-title"><div><p className="eyebrow">ESCALAS</p><h2>Minhas próximas participações</h2></div><span className="muted small">Definidas pela gestão do Louvor</span></div>
         <div className="list">{memberSchedules.length===0?<div className="empty">Não tens nenhuma escala futura atribuída.</div>:memberSchedules.map(schedule=>{
           const myRoles = (assignments ?? []).filter(assignment => assignment.schedule_id === schedule.id);
@@ -168,7 +168,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
                     <input name="note" className="inline-input" aria-label="Motivo da indisponibilidade (opcional)" placeholder="Motivo opcional"/>
                     <SubmitButton className="button danger" pendingText="A registar…">Não posso servir</SubmitButton>
                   </form>
-                  <a className="button" href={"/worship/substitutions?schedule="+schedule.id+"#request-change"}>Procurar substituto</a>
+                  <a className="button" href={"/worship/substitutions?view=mine&schedule="+schedule.id+"#request-change"}>Procurar substituto</a>
                 </div>
                 {response?.note&&<p className="muted small" style={{marginTop:10}}>Motivo indicado: {response.note}</p>}
               </div>;
