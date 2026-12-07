@@ -31,10 +31,19 @@ const loginPage=read("app/login/page.tsx");
 const loginForm=read("app/login/login-form.tsx");
 const adminActions=read("app/admin/actions.ts");
 const repertoire=read("app/worship/repertoire/page.tsx");
+const invite=read("app/convite-louvor/page.tsx");
 const rotation=read("app/worship/rotacao/page.tsx");
 const usersAdmin=read("app/admin/utilizadores/page.tsx");
 
 const contracts=[
+  [invite,'/login?next=%2Fworship%3Fview%3Dmine',"Invitation keeps the target member area after signup"],
+  [invite,'confirmar a conta',"Invitation tells participants to confirm email"],
+  [main,'join_preregistered_worship',"Confirmed preregistered users automatically join worship"],
+  [team,'totalWithPending',"Group counts include preregistered people"],
+  [repertoire,'worship-music-search',"Song library provides a fast search"],
+  [repertoire,'worship-song-grid',"Songs are displayed as discoverable song cards"],
+  [repertoire,'worship-song-actions',"Song details offer relevant resources"],
+  [repertoire,'memberMode&&<input type="hidden" name="view" value="mine"/>',"Search preserves the member view"],
   [team,'id="pre-registered"',"Pre-registered member directory section exists"],
   [team,'Ativar após registo',"Pending people have an explicit activation control"],
   [team,'Gestor do Louvor (pendente)',"Manager nomination is distinct from active access"],
