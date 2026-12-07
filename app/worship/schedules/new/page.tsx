@@ -51,7 +51,7 @@ export default async function NewWorshipSchedulePage({
   const canLead=ctx.isAdmin||(membership?.status==="active"&&membership?.role==="leader");
 
   if(!canLead){
-    return <AppShell title="Nova escala" active="/worship/schedules/new" email={ctx.email} variant="worship-leader">
+    return <AppShell title="Nova escala" active="/worship/schedules/new" email={ctx.email} variant="worship-leader" showRoleSwitcher={canLead} isGeneralAdmin={ctx.isAdmin}>
       <section className="hero-card"><h2>Acesso de liderança necessário.</h2><Link className="button" href="/worship">Voltar</Link></section>
     </AppShell>;
   }
@@ -63,7 +63,7 @@ export default async function NewWorshipSchedulePage({
     ?await ctx.supabase.from("worship_schedules").select("*").eq("id",scheduleId).maybeSingle()
     :{data:null as any};
   if(scheduleId&&!schedule){
-    return <AppShell title="Escala indisponível" active="/worship/schedules/new" email={ctx.email} variant="worship-leader"><section className="hero-card"><h2>Esta escala não está disponível.</h2><p>O registo pode ter sido removido ou já não estar acessível.</p><a className="button primary" href="/worship">Voltar aos cultos</a></section></AppShell>;
+    return <AppShell title="Escala indisponível" active="/worship/schedules/new" email={ctx.email} variant="worship-leader" showRoleSwitcher={canLead} isGeneralAdmin={ctx.isAdmin}><section className="hero-card"><h2>Esta escala não está disponível.</h2><p>O registo pode ter sido removido ou já não estar acessível.</p><a className="button primary" href="/worship">Voltar aos cultos</a></section></AppShell>;
   }
 
   const [{data:directory},{data:profiles},{data:assignments},{data:songs},{data:scheduleSongs},{data:executions},{data:bandTemplates}]=schedule?await Promise.all([
@@ -134,7 +134,7 @@ export default async function NewWorshipSchedulePage({
     "Músicas: "+songCount
   ].filter(Boolean).join("\n"):"";
 
-  return <AppShell title="Nova escala" active="/worship/schedules/new" email={ctx.email} variant="worship-leader">
+  return <AppShell title="Nova escala" active="/worship/schedules/new" email={ctx.email} variant="worship-leader" showRoleSwitcher={canLead} isGeneralAdmin={ctx.isAdmin}>
     {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
     <div className="button-row" style={{marginBottom:18}}>
       <Link className="button" href="/worship">← Voltar às escalas</Link>
