@@ -221,6 +221,53 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         <a className="button" href="/worship/substitutions">Trocas</a>
       </div>
     </section>
+    <section aria-labelledby="leader-panorama-heading" style={{marginTop:26}}>
+      <details className="card">
+        <summary style={{cursor:"pointer",padding:"6px 0"}}>
+          <strong id="leader-panorama-heading">Panorama de escalas por função</strong>
+          <span className="muted small"> — datas, grupos e respostas num único quadro</span>
+        </summary>
+        <p className="muted small" style={{marginTop:12}}>“Sem atribuição” indica apenas que a função não foi preenchida nesta escala; não significa necessariamente uma vaga. O rodízio de instrumentistas continua a seguir as regras configuradas na Reviver.</p>
+        <div style={{overflowX:"auto",marginTop:16}}>
+          <table style={{width:"100%",borderCollapse:"collapse",minWidth:740}}>
+            <thead>
+              <tr>
+                <th scope="col" style={{textAlign:"left",padding:10}}>Culto / grupo</th>
+                {roleOptions.map(([id,label])=><th key={id} scope="col" style={{textAlign:"left",padding:10}}>{label}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {upcomingSchedules.length===0
+                ?<tr><td colSpan={roleOptions.length+1} style={{padding:14}}>Sem escalas futuras para apresentar.</td></tr>
+                :upcomingSchedules.map(schedule=>{
+                  const team=(assignments??[]).filter(assignment=>assignment.schedule_id===schedule.id);
+                  return <tr key={schedule.id} style={{borderTop:"1px solid var(--border, #ddd)"}}>
+                    <th scope="row" style={{textAlign:"left",padding:10,verticalAlign:"top"}}>
+                      <Link href={"/worship/schedules/new?schedule="+encodeURIComponent(schedule.id)+"&step=participants"}>{schedule.title}</Link>
+                      <div className="muted small">{formatWorshipDateTime(schedule.starts_at)}</div>
+                      <div className="muted small">Grupo {schedule.group_code??"—"} · {schedule.publication_state==="published"?"Publicada":"Por publicar"}</div>
+                    </th>
+                    {roleOptions.map(([id])=>{
+                      const assigned=team.filter(member=>member.role===id);
+                      const pending=assigned.filter(member=>worshipResponseStatus(responseByAssignment.get(member.id)?.response_status)==="pending").length;
+                      const declined=assigned.filter(member=>worshipResponseStatus(responseByAssignment.get(member.id)?.response_status)==="declined").length;
+                      return <td key={id} style={{padding:10,verticalAlign:"top"}}>
+                        {assigned.length===0
+                          ?<span className="muted small">Sem atribuição</span>
+                          :<div>
+                            <strong>{assigned.length} atribuído{assigned.length===1?"":"s"}</strong>
+                            {schedule.publication_state==="published"&&pending>0&&<div className="muted small">{pending} pendente{pending===1?"":"s"}</div>}
+                            {schedule.publication_state==="published"&&declined>0&&<div className="muted small">{declined} indisponível{declined===1?"":"eis"}</div>}
+                          </div>}
+                      </td>;
+                    })}
+                  </tr>;
+                })}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
     <section aria-labelledby="leader-schedules-heading" style={{marginTop:26}}>
       <div className="section-title"><div><p className="eyebrow">ESCALAS</p><h2 id="leader-schedules-heading">Próximos cultos</h2></div><span className="muted small">{upcomingSchedules.length} agendado{upcomingSchedules.length===1?"":"s"}</span></div>
       <div className="list">
