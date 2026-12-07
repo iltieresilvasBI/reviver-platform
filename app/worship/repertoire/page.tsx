@@ -13,7 +13,7 @@ function normalise(value:string){
 
 export default async function WorshipRepertoirePage({
   searchParams,
-}:{searchParams:Promise<{theme?:string;serviceType?:string;q?:string;sort?:string;message?:string}>}){
+}:{searchParams:Promise<{theme?:string;serviceType?:string;q?:string;sort?:string;message?:string;view?:string}>}){
   const qs=await searchParams;
   const ctx=await getAccessContext();
 
@@ -24,14 +24,15 @@ export default async function WorshipRepertoirePage({
 
   const canRead=ctx.isAdmin||membership?.status==="active";
   const canLead=ctx.isAdmin||(membership?.status==="active"&&membership?.role==="leader");
+  const memberMode=!canLead||qs.view==="mine";
 
   if(!canRead){
-    return <AppShell title="Repertório" active="/worship" email={ctx.email} variant={canLead?"worship-leader":"worship-member"}>
+    return <AppShell title="Repertório" active="/worship" email={ctx.email} variant={memberMode?"worship-member":"worship-leader"} showRoleSwitcher={canLead} currentWorshipView={memberMode?"member":"manager"} isGeneralAdmin={ctx.isAdmin}>
       <section className="hero-card">
         <p className="eyebrow">REVIVER WORSHIP</p>
         <h2>Repertório reservado ao Ministério de Louvor</h2>
         <p>É necessário ter acesso ativo ao ministério para consultar músicas, temas e histórico de utilização.</p>
-        <Link className="button" href="/worship">Voltar ao Louvor</Link>
+        <Link className="button" href={memberMode?"/worship?view=mine":"/worship"}>Voltar ao Louvor</Link>
       </section>
     </AppShell>;
   }
@@ -109,7 +110,7 @@ export default async function WorshipRepertoirePage({
   const neverUsed=(songs??[]).length-usedInPeriod;
   const totalExecutions=Array.from(usageBySong.values()).reduce((sum,item)=>sum+item.count,0);
 
-  return <AppShell title="Repertório Inteligente" active="/worship/repertoire" email={ctx.email} variant={canLead?"worship-leader":"worship-member"}>
+  return <AppShell title="Repertório Inteligente" active="/worship/repertoire" email={ctx.email} variant={memberMode?"worship-member":"worship-leader"} showRoleSwitcher={canLead} currentWorshipView={memberMode?"member":"manager"} isGeneralAdmin={ctx.isAdmin}>
     {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
     {(songsError||usageError||themesError)&&<div className="notice warn" style={{marginBottom:16}}>Alguns dados do repertório não puderam ser carregados.</div>}
     {canLead&&unclassifiedSongs.length>0&&<div className="notice warn" style={{marginBottom:16}}>
