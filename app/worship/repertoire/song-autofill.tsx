@@ -1,10 +1,10 @@
 "use client";
 
-import {useEffect,useRef,useState} from "react";
+import {useState} from "react";
 
 type Candidate={
   title:string;artist:string;compositionTitle:string;versionName:string;album:string;releaseYear:number|null;
-  genre:string;artwork:string;previewUrl:string;duration?:number|null;source?:"deezer"|"itunes";sourceUrl?:string;
+  genre:string;artwork:string;previewUrl:string;duration?:number|null;source?:"spotify"|"deezer"|"itunes";sourceUrl?:string;
   links:{youtube?:string;youtubeSearch?:string;spotify?:string;appleMusic?:string;deezer?:string;chord?:string;lyrics?:string};
 };
 
@@ -18,15 +18,28 @@ export function SongAutoFillFields(){
   const [results,setResults]=useState<Candidate[]>([]);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
-  const [sources,setSources]=useState<{deezer:number;itunes:number}>({deezer:0,itunes:0});
-  const selectedTitle=useRef("");
+  const [query,setQuery]=useState("");
+  const [resolving,setResolving]=useState(false);
 
   function change(key:keyof typeof empty,value:string){
     setFields(current=>({...current,[key]:value}));
   }
 
-  function apply(item:Candidate){
-    selectedTitle.current=item.title;
+  async function apply(item:Candidate){
+    setResults([]);
+    setResolving(true);
+    setMessage("A procurar links para a versão selecionada…");
+
+    let equivalent:Candidate["links"]={};
+    if(item.sourceUrl){
+      try{
+        const response=await fetch("/api/worship/resolve-song-links?url="+encodeURIComponent(item.sourceUrl),{
+          signal:AbortSignal.timeout(7500),
+        });
+        if(response.ok)equivalent=(await response.json()).links??{};
+      }catch{}
+    }
+
     const sourceDetails=[
       item.album?"Álbum: "+item.album:"",
       item.releaseYear?"Ano: "+item.releaseYear:"",
@@ -34,65 +47,63 @@ export function SongAutoFillFields(){
     ].filter(Boolean).join(" · ");
     setFields(current=>({
       ...current,
-      title:item.title||current.title,
-      artist:item.artist||current.artist,
-      compositionTitle:item.compositionTitle||current.compositionTitle||item.title,
-      versionName:item.versionName||current.versionName,
-      youtubeUrl:item.links.youtube||item.links.youtubeSearch||current.youtubeUrl,
-      spotifyUrl:item.links.spotify||current.spotifyUrl,
-      appleMusicUrl:item.links.appleMusic||current.appleMusicUrl,
-      deezerUrl:item.links.deezer||current.deezerUrl,
-      chordUrl:item.links.chord||current.chordUrl,
-      lyricsUrl:item.links.lyrics||current.lyricsUrl,
+      title:item.title,
+      artist:item.artist,
+      compositionTitle:item.compositionTitle||item.title,
+      versionName:item.versionName,
+      youtubeUrl:item.links.youtube||equivalent.youtube||"",
+      spotifyUrl:item.links.spotify||equivalent.spotify||"",
+      appleMusicUrl:item.links.appleMusic||equivalent.appleMusic||"",
+      deezerUrl:item.links.deezer||equivalent.deezer||"",
+      chordUrl:"",
+      lyricsUrl:"",
       notes:current.notes||sourceDetails,
     }));
-    setResults([]);
-    setSources({deezer:0,itunes:0});
-    setMessage("Música selecionada. Os dados disponíveis foram preenchidos; complete apenas o que faltar.");
+    setResolving(false);
+    setMessage("Música selecionada. Pode rever os links antes de guardar.");
   }
 
-  useEffect(()=>{
-    const title=fields.title.trim();
-    const artist=fields.artist.trim();
-    const q=[title,artist].filter(Boolean).join(" ");
-    if(title.length<3){setResults([]);setSources({deezer:0,itunes:0});setMessage("");return}
-    if(selectedTitle.current===title)return;
-    const timer=window.setTimeout(async()=>{
-      setBusy(true);setMessage("");
-      try{
-        const r=await fetch("/api/worship/search-song?q="+encodeURIComponent(q),{cache:"no-store"});
-        const body=await r.json();
-        if(!r.ok){setMessage(body.error||"Não foi possível pesquisar.");return}
-        const list=(body.results??[]) as Candidate[];
-        setResults(list);
-        setSources(body.sources??{deezer:0,itunes:0});
-        if(!list.length)setMessage("Nenhuma correspondência encontrada. Pode preencher manualmente.");
-      }catch{setMessage("Não foi possível pesquisar agora. Pode preencher manualmente.");}
-      finally{setBusy(false)}
-    },700);
-    return ()=>window.clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[fields.title,fields.artist]);
+  async function search(){
+    if(busy||resolving||query.trim().length<3)return;
+    setResults([]);
+    setBusy(true);
+    setMessage("A pesquisar nos catálogos musicais…");
+    try{
+      const response=await fetch("/api/worship/search-song?q="+encodeURIComponent(query.trim()),{
+        cache:"no-store",signal:AbortSignal.timeout(25000),
+      });
+      const body=await response.json();
+      setResults(response.ok?body.results??[]:[]);
+      setMessage(response.ok?"":body.error||"Não foi possível pesquisar.");
+    }catch{
+      setMessage("Não foi possível pesquisar agora. Pode preencher a música manualmente.");
+    }finally{
+      setBusy(false);
+    }
+  }
 
   return <>
-    <div className="grid grid-2">
-      <div className="field"><label>Música</label><input name="title" required value={fields.title} onChange={e=>change("title",e.target.value)} autoComplete="off"/></div>
-      <div className="field"><label>Artista</label><input name="artist" value={fields.artist} onChange={e=>change("artist",e.target.value)}/></div>
-    </div>
-
-    {(busy||message||results.length>0)&&<div className="song-search-box">
-      <div className="button-row" style={{justifyContent:"space-between"}}>
-        <div>
-          <strong>{busy?"A pesquisar Deezer e outros catálogos…":"Correspondências encontradas"}</strong>
-          {!busy&&<div className="muted small" style={{marginTop:4}}>Deezer é a fonte principal · {sources.deezer} Deezer · {sources.itunes} Apple/iTunes</div>}
+    <div className="song-search-box">
+      <div className="field">
+        <label htmlFor="song-catalog-search">Buscar música</label>
+        <div className="song-catalog-search-row">
+          <input id="song-catalog-search" placeholder="Título ou artista" value={query} maxLength={150}
+            disabled={busy||resolving} onChange={event=>setQuery(event.target.value)}
+            onKeyDown={event=>{
+              if(event.key==="Enter"&&!event.nativeEvent.isComposing){
+                event.preventDefault();
+                void search();
+              }
+            }}/>
+          <button type="button" className="button" disabled={busy||resolving||query.trim().length<3}
+            onClick={search}>Buscar</button>
         </div>
-        <span className="muted small">Selecione outra versão se necessário.</span>
       </div>
-      {message&&<div className="notice" style={{marginTop:10}}>{message}</div>}
+      {message&&<div className="notice" role="status" style={{marginTop:10}}>{message}</div>}
       {results.length>0&&<div className="song-candidates">{results.map((item,index)=><div className="song-candidate" key={item.title+"|"+item.artist+"|"+index}>
         <button type="button" className="song-candidate-main" onClick={()=>apply(item)}>
           {item.artwork?<img src={item.artwork} alt="" loading="lazy"/>:<span className="song-art-placeholder">♪</span>}
-          <span><strong>{item.title}</strong><small>{item.artist}{item.album?" · "+item.album:""}{item.releaseYear?" · "+item.releaseYear:""}</small><small className="muted">{item.source==="deezer"?"Deezer":"Apple/iTunes"}{item.duration?" · "+Math.floor(item.duration/60)+":"+String(item.duration%60).padStart(2,"0"):""}</small></span>
+          <span><strong>{item.title}</strong><small>{item.artist}{item.album?" · "+item.album:""}{item.releaseYear?" · "+item.releaseYear:""}</small><small className="muted">{item.source==="spotify"?"Spotify":item.source==="deezer"?"Deezer":"Apple/iTunes"}{item.duration?" · "+Math.floor(item.duration/60)+":"+String(item.duration%60).padStart(2,"0"):""}</small></span>
           <span className="pill gold">Selecionar</span>
         </button>
         <div className="button-row song-candidate-links">
@@ -103,8 +114,13 @@ export function SongAutoFillFields(){
           {item.previewUrl&&<audio controls preload="none" src={item.previewUrl} style={{height:32,maxWidth:220}} aria-label={"Prévia de "+item.title}/>} 
         </div>
       </div>)}</div>}
-    </div>}
+    </div>
 
+    <fieldset className="song-catalog-fields" disabled={resolving}>
+    <div className="grid grid-2">
+      <div className="field"><label htmlFor="song-title">Música</label><input id="song-title" name="title" required value={fields.title} onChange={e=>change("title",e.target.value)}/></div>
+      <div className="field"><label htmlFor="song-artist">Artista</label><input id="song-artist" name="artist" value={fields.artist} onChange={e=>change("artist",e.target.value)}/></div>
+    </div>
     <div className="grid grid-3">
       <div className="field"><label>Composição</label><input name="compositionTitle" value={fields.compositionTitle} onChange={e=>change("compositionTitle",e.target.value)} placeholder="Nome da composição"/></div>
       <div className="field"><label>Versão / arranjo</label><input name="versionName" value={fields.versionName} onChange={e=>change("versionName",e.target.value)} placeholder="Original / Ao vivo / Reviver"/></div>
@@ -137,6 +153,7 @@ export function SongAutoFillFields(){
     </div>
     <p className="muted small">Tom, BPM e temas são campos ministeriais: o sistema só os preenche quando houver fonte verificável; nunca inventa valores.</p>
 
+    <p className="muted small">Os campos de links vazios ficam disponíveis como atalhos de pesquisa no repertório.</p>
     <input type="hidden" name="defaultKey" value=""/>
     <div className="grid grid-3">
       <div className="field"><label>YouTube</label><input name="youtubeUrl" type="url" value={fields.youtubeUrl} onChange={e=>change("youtubeUrl",e.target.value)}/></div>
@@ -147,5 +164,7 @@ export function SongAutoFillFields(){
       <div className="field"><label>Letra</label><input name="lyricsUrl" type="url" value={fields.lyricsUrl} onChange={e=>change("lyricsUrl",e.target.value)}/></div>
     </div>
     <div className="field"><label>Notas</label><textarea name="notes" value={fields.notes} onChange={e=>change("notes",e.target.value)}/></div>
+    <button className="button primary">Adicionar ao repertório</button>
+    </fieldset>
   </>;
 }

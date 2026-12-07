@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
+import { searchSpotify } from "./spotify";
+
 type DeezerTrack={
   title?:string;title_short?:string;link?:string;preview?:string;duration?:number;
   artist?:{name?:string};album?:{title?:string;cover_medium?:string;cover_big?:string};
@@ -34,7 +36,7 @@ function splitVersion(value:string){
 export async function GET(request:Request){
   const url=new URL(request.url);
   const q=(url.searchParams.get("q")??"").trim();
-  if(q.length<3)return NextResponse.json({error:"Indique pelo menos 3 caracteres."},{status:400});
+  if(q.length<3||q.length>150)return NextResponse.json({error:"Indique entre 3 e 150 caracteres."},{status:400});
 
   const supabase=await createClient();
   const {data:claimsData}=await supabase.auth.getClaims();
@@ -52,13 +54,30 @@ export async function GET(request:Request){
   if(!canLead)return NextResponse.json({error:"Apenas gestão do Louvor pode pesquisar e cadastrar músicas."},{status:403});
 
   try{
+    const spotifyTracks=await searchSpotify(q).catch(()=>null);
+    if(spotifyTracks?.length){
+      const results=spotifyTracks.map(track=>{
+        const artist=track.artists.map(item=>item.name).join(", ");
+        const parsed=splitVersion(track.name);
+        return {
+          title:track.name,artist,compositionTitle:parsed.composition,versionName:parsed.version,
+          album:track.album.name,releaseYear:Number(track.album.release_date?.slice(0,4))||null,
+          genre:"",artwork:track.album.images[0]?.url??"",previewUrl:"",
+          duration:Math.round(track.duration_ms/1000),
+          source:"spotify",sourceUrl:track.external_urls.spotify,
+          links:{spotify:track.external_urls.spotify}
+        };
+      });
+      return NextResponse.json({ok:true,results});
+    }
+
     const [deezerResponse,itunesResponse]=await Promise.all([
-      fetch("https://api.deezer.com/search?q="+encodeURIComponent(q)+"&limit=8",{cache:"no-store",signal:AbortSignal.timeout(6500),headers:{"User-Agent":"ReviverPlatform/1.0"}}),
-      fetch("https://itunes.apple.com/search?entity=song&limit=6&country=PT&term="+encodeURIComponent(q),{cache:"no-store",signal:AbortSignal.timeout(6500),headers:{"User-Agent":"ReviverPlatform/1.0"}})
+      fetch("https://api.deezer.com/search?q="+encodeURIComponent(q)+"&limit=8",{cache:"no-store",signal:AbortSignal.timeout(6500),headers:{"User-Agent":"ReviverPlatform/1.0"}}).catch(()=>null),
+      fetch("https://itunes.apple.com/search?entity=song&limit=6&country=PT&term="+encodeURIComponent(q),{cache:"no-store",signal:AbortSignal.timeout(6500),headers:{"User-Agent":"ReviverPlatform/1.0"}}).catch(()=>null)
     ]);
 
-    const deezerBody=deezerResponse.ok?await deezerResponse.json() as {data?:DeezerTrack[]}:{data:[]};
-    const itunesBody=itunesResponse.ok?await itunesResponse.json() as {results?:ItunesTrack[]}:{results:[]};
+    const deezerBody=deezerResponse?.ok?await deezerResponse.json() as {data?:DeezerTrack[]}:{data:[]};
+    const itunesBody=itunesResponse?.ok?await itunesResponse.json() as {results?:ItunesTrack[]}:{results:[]};
 
     const deezerTracks=(deezerBody.data??[]).slice(0,8);
     const itunesTracks=(itunesBody.results??[]).slice(0,6);
@@ -135,6 +154,7 @@ export async function GET(request:Request){
       return true;
     }).slice(0,10);
 
+    if(!deezerResponse?.ok&&!itunesResponse?.ok)throw new Error("Catalogs unavailable");
     if(!results.length)return NextResponse.json({error:"Nenhuma correspondência encontrada nos catálogos musicais."},{status:404});
     return NextResponse.json({ok:true,query:q,sources:{deezer:deezerResults.length,itunes:itunesResults.length},results});
   }catch{

@@ -1,6 +1,7 @@
 import Link from "next/link";
-import {Music2, Search, Play, FileText, Guitar, ChevronDown, Clock3, Plus, SlidersHorizontal, Headphones} from "lucide-react";
+import {Music2, Search, ChevronDown, Clock3, Plus, SlidersHorizontal} from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { worshipSongResources } from "@/lib/worship-song-resources";
 import { getAccessContext } from "@/lib/auth";
 import {
   archiveWorshipSong,createWorshipSong,setWorshipSongVisibility,updateWorshipSong
@@ -202,11 +203,11 @@ export default async function WorshipRepertoirePage({
         </summary>
         <div className="worship-song-expanded">
           <div className="worship-song-actions">
-            {song.youtube_url&&<a className="button" href={song.youtube_url} target="_blank" rel="noopener noreferrer"><Play size={16}/> Vídeo</a>}
-            {song.spotify_url&&<a className="button" href={song.spotify_url} target="_blank" rel="noopener noreferrer"><Headphones size={16}/> Ouvir</a>}
-            {song.chord_url&&<a className="button" href={song.chord_url} target="_blank" rel="noopener noreferrer"><Guitar size={16}/> Cifra</a>}
-            {song.lyrics_url&&<a className="button" href={song.lyrics_url} target="_blank" rel="noopener noreferrer"><FileText size={16}/> Letra</a>}
-            {!song.youtube_url&&!song.spotify_url&&!song.chord_url&&!song.lyrics_url&&<span className="muted small">Ainda não há links de vídeo, áudio, cifra ou letra cadastrados.</span>}
+            {worshipSongResources(song).map(({field,label,href,isSearch})=>
+              <a key={field} className="button" href={href} target="_blank" rel="noopener noreferrer">
+                {isSearch?"Buscar "+label:label}
+              </a>
+            )}
           </div>
           {(themes.length>0||serviceTypes.length>0||song.public_visible)&&<div className="worship-song-tags">
             {serviceTypes.map((type:string)=><span className="pill" key={"service-"+type}>{type}</span>)}
@@ -216,7 +217,6 @@ export default async function WorshipRepertoirePage({
 
         <div className="grid grid-2 worship-song-detail-grid" style={{marginTop:14}}>
           <div className="card"><p className="eyebrow">HISTÓRICO</p><h3>{usage?.count??0} culto{(usage?.count??0)===1?"":"s"} no período</h3><p className="muted">{usage?.lastUsedAt?"Última utilização: "+new Date(usage.lastUsedAt).toLocaleString("pt-PT")+(usage.lastService?" · "+usage.lastService:""):"Esta música não foi executada nos últimos quatro meses."}</p>{(usage?.history??[]).map((h:any)=><div className="muted small" key={h.scheduleId}>{new Date(h.startsAt).toLocaleDateString("pt-PT")} · {h.title}{h.versionUsed?" · "+h.versionUsed:""}{h.keyUsed?" · tom "+h.keyUsed:""}</div>)}</div>
-          <div className="card"><p className="eyebrow">RECURSOS</p><div className="button-row">{song.youtube_url&&<a className="button" href={song.youtube_url} target="_blank" rel="noreferrer">YouTube</a>}{song.spotify_url&&<a className="button" href={song.spotify_url} target="_blank" rel="noreferrer">Spotify</a>}{song.apple_music_url&&<a className="button" href={song.apple_music_url} target="_blank" rel="noreferrer">Apple Music</a>}{song.deezer_url&&<a className="button" href={song.deezer_url} target="_blank" rel="noreferrer">Deezer</a>}{song.chord_url&&<a className="button" href={song.chord_url} target="_blank" rel="noreferrer">Cifra</a>}{song.lyrics_url&&<a className="button" href={song.lyrics_url} target="_blank" rel="noreferrer">Letra</a>}</div></div>
         </div>
 
         {canManage&&<>
@@ -245,7 +245,6 @@ export default async function WorshipRepertoirePage({
       <div id="add-song" className="section-title"><div><p className="eyebrow">CATÁLOGO</p><h2>Adicionar música</h2></div></div>
       <form action={createWorshipSong} className="card form-grid">
         <SongAutoFillFields/>
-        <button className="button primary">Adicionar ao repertório</button>
       </form>
     </>}
   </AppShell>;

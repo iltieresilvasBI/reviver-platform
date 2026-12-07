@@ -427,3 +427,7 @@ body[data-worship-theme="dark"] .worship-shell .worship-avatar{background:#3a426
 .worship-shell .worship-song-expanded{padding:13px}
 .worship-shell .worship-song-detail-grid{grid-template-columns:1fr}
 }
+
+.song-catalog-search-row{display:flex;flex-wrap:wrap;gap:8px}
+.song-catalog-search-row input{flex:1 1 11rem;min-width:0}
+.song-catalog-fields{display:grid;gap:12px;min-width:0;margin:0;padding:0;border:0}
