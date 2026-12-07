@@ -17,7 +17,7 @@ const nav=[
 ];
 
 const worshipMemberNav=[
-  ["Meu Louvor","/worship"],
+  ["Meu Louvor","/worship?view=mine"],
   ["Trocas","/worship/substitutions"],
   ["Músicas","/worship/repertoire"],
 ];
@@ -37,13 +37,15 @@ export function AppShell({title,eyebrow="REVIVER PLATFORM",active,email,variant=
   const isWorship=variant!=="default";
   const navEntries=isWorship?(variant==="worship-leader"?[
     ["Escalas","/worship"],["Nova escala","/worship/schedules/new"],["Equipa e grupos","/worship/team"],["Repertório","/worship/repertoire"],["Trocas","/worship/substitutions"],["Comunicação","/worship/share"],["Rotação","/worship/rotacao"],["Relatórios","/worship/reports"]
-  ]:[["Minhas escalas","/worship"],["Repertório","/worship/repertoire"],["Pedir troca","/worship/substitutions"]]):visibleNav;
+  ]:[["Minhas escalas","/worship?view=mine"],["Repertório","/worship/repertoire"],["Pedir troca","/worship/substitutions"]]):visibleNav;
+  const canSwitch=showRoleSwitcher&&isWorship;
   return <div className={isWorship?"app-shell worship-shell":"app-shell"}>
     <aside className="sidebar">
       <div><div className="worship-brand"><div className="brand-mark">R</div><div><p className="eyebrow">{isWorship?"IGREJA REVIVER":eyebrow}</p><h2 className="sidebar-title">Reviver</h2></div></div>
         {isGeneralAdmin&&<div className="worship-admin-identity"><ShieldCheck size={16}/> Administrador Geral</div>}
+        {canSwitch&&<nav className="worship-role-switch worship-sidebar-switch" aria-label="Modo de navegação"><Link href="/worship" aria-current={currentWorshipView==="manager"?"page":undefined} className={currentWorshipView==="manager"?"active":""}>Gestor</Link><Link href="/worship?view=mine" aria-current={currentWorshipView==="member"?"page":undefined} className={currentWorshipView==="member"?"active":""}>Integrante</Link></nav>}
         {isWorship&&<p className="worship-nav-caption">{variant==="worship-leader"?"ORGANIZAÇÃO":"MINHA PARTICIPAÇÃO"}</p>}
-        <nav className="sidebar-nav">{navEntries.map(([label,href])=>{const Icon=worshipIcons[href]??LayoutDashboard;return <Link className={(active===href||(href==="/worship"&&active?.startsWith("/worship/")&&variant==="default"))?"nav-item active":"nav-item"} href={href} key={href}>{isWorship&&<Icon size={18} strokeWidth={1.8} aria-hidden="true"/>}<span>{label}</span></Link>})}</nav>
+        <nav className="sidebar-nav">{navEntries.map(([label,href])=>{const Icon=worshipIcons[href.split("?")[0]]??LayoutDashboard;return <Link className={((active===href && (!isWorship || href!=="/worship" || currentWorshipView==="manager"))||(isWorship&&href==="/worship?view=mine"&&active==="/worship"&&currentWorshipView==="member")||(href==="/worship"&&active?.startsWith("/worship/")&&variant==="default"))?"nav-item active":"nav-item"} href={href} key={href}>{isWorship&&<Icon size={18} strokeWidth={1.8} aria-hidden="true"/>}<span>{label}</span></Link>})}</nav>
       </div>
       <div className="sidebar-footer">{isWorship&&<Link className="worship-back-link" href="/dashboard"><House size={16}/> Início do portal</Link>}{email&&<span className="muted small">{email}</span>}<form action="/auth/logout" method="post"><button className="text-button">Sair</button></form></div>
     </aside>
