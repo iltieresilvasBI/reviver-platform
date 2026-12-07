@@ -442,14 +442,14 @@ export async function respondToWorshipAssignment(formData:FormData){
   const response_status=String(formData.get("responseStatus")??"");
   const note=String(formData.get("note")??"").trim()||null;
   if(!["confirmed","declined"].includes(response_status)){
-    redirect("/worship?message="+encodeURIComponent("Resposta inválida."));
+    redirect("/worship?view=mine&message="+encodeURIComponent("Resposta inválida."));
   }
   const {error}=await supabase.from("worship_assignment_responses").upsert({
     assignment_id,response_status,note,responded_at:new Date().toISOString()
   },{onConflict:"assignment_id"});
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  if(error) redirect("/worship?view=mine&message="+encodeURIComponent(error.message));
   revalidatePath("/worship");
-  redirect("/worship?message="+encodeURIComponent(response_status==="confirmed"?"Presença confirmada.":"Indisponibilidade registada."));
+  redirect("/worship?view=mine&message="+encodeURIComponent(response_status==="confirmed"?"Presença confirmada.":"Indisponibilidade registada."));
 }
 
 
@@ -463,6 +463,7 @@ export async function createRotationServiceSlot(formData:FormData){
   const {error}=await supabase.from("worship_rotation_service_slots").insert({weekday,service_type,service_time,call_offset_minutes,sort_order,active:true});
   if(error) redirect("/worship/rotacao?message="+encodeURIComponent(error.message));
   revalidatePath("/worship/rotacao");
+  redirect("/worship/rotacao?message="+encodeURIComponent("Culto semanal adicionado."));
 }
 
 export async function deleteRotationServiceSlot(formData:FormData){
@@ -471,6 +472,7 @@ export async function deleteRotationServiceSlot(formData:FormData){
   const {error}=await supabase.from("worship_rotation_service_slots").delete().eq("id",id);
   if(error) redirect("/worship/rotacao?message="+encodeURIComponent(error.message));
   revalidatePath("/worship/rotacao");
+  redirect("/worship/rotacao?message="+encodeURIComponent("Culto semanal removido."));
 }
 
 function monthDateList(monthStart:string){
@@ -563,6 +565,7 @@ export async function updateWorshipRotationAssignment(formData:FormData){
     .eq("id",assignmentId);
   if(error) redirect("/worship/rotacao?message="+encodeURIComponent(error.message));
   revalidatePath("/worship/rotacao");
+  redirect("/worship/rotacao?message="+encodeURIComponent("Grupo da rotação atualizado."));
 }
 
 
@@ -573,7 +576,7 @@ export async function createWorshipUnavailability(formData:FormData){
   if(!uid) redirect("/login");
 
   const {data:network}=await supabase.from("networks").select("id").eq("slug","worship").maybeSingle();
-  if(!network) redirect("/worship?message="+encodeURIComponent("Ministério de Louvor não configurado."));
+  if(!network) redirect("/worship?view=mine&message="+encodeURIComponent("Ministério de Louvor não configurado."));
 
   const {data:membership}=await supabase
     .from("network_memberships")
@@ -581,27 +584,27 @@ export async function createWorshipUnavailability(formData:FormData){
     .eq("network_id",network.id)
     .eq("user_id",String(uid))
     .maybeSingle();
-  if(!membership||membership.status!=="active") redirect("/worship?message="+encodeURIComponent("Acesso ao Louvor inativo."));
+  if(!membership||membership.status!=="active") redirect("/worship?view=mine&message="+encodeURIComponent("Acesso ao Louvor inativo."));
 
   const starts_on=String(formData.get("startsOn")??"").trim();
   const ends_on=String(formData.get("endsOn")??"").trim();
   const reason=String(formData.get("reason")??"").trim()||null;
-  if(!starts_on||!ends_on) redirect("/worship?message="+encodeURIComponent("Indica o primeiro e o último dia da indisponibilidade."));
-  if(ends_on<starts_on) redirect("/worship?message="+encodeURIComponent("O último dia não pode ser anterior ao primeiro."));
+  if(!starts_on||!ends_on) redirect("/worship?view=mine&message="+encodeURIComponent("Indica o primeiro e o último dia da indisponibilidade."));
+  if(ends_on<starts_on) redirect("/worship?view=mine&message="+encodeURIComponent("O último dia não pode ser anterior ao primeiro."));
 
   const {error}=await supabase.from("worship_member_unavailability").insert({
     membership_id:membership.id,starts_on,ends_on,reason
   });
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  if(error) redirect("/worship?view=mine&message="+encodeURIComponent(error.message));
   revalidatePath("/worship");
-  redirect("/worship?message="+encodeURIComponent("Indisponibilidade registada."));
+  redirect("/worship?view=mine&message="+encodeURIComponent("Indisponibilidade registada."));
 }
 
 export async function deleteWorshipUnavailability(formData:FormData){
   const supabase=await createClient();
   const id=String(formData.get("unavailabilityId")??"");
   const {error}=await supabase.from("worship_member_unavailability").delete().eq("id",id);
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  if(error) redirect("/worship?view=mine&message="+encodeURIComponent(error.message));
   revalidatePath("/worship");
 }
 
@@ -609,15 +612,15 @@ export async function deleteWorshipUnavailability(formData:FormData){
 export async function autoAssignWorshipGroup(formData:FormData){
   const supabase=await createClient();
   const scheduleId=String(formData.get("scheduleId")??"");
-  if(!scheduleId) redirect("/worship?message="+encodeURIComponent("Escala inválida."));
+  if(!scheduleId) redirect("/worship?view=mine&message="+encodeURIComponent("Escala inválida."));
 
   const {data:schedule,error:scheduleError}=await supabase
     .from("worship_schedules")
     .select("id,group_code,starts_at")
     .eq("id",scheduleId)
     .maybeSingle();
-  if(scheduleError||!schedule) redirect("/worship?message="+encodeURIComponent(scheduleError?.message??"Escala não encontrada."));
-  if(!schedule.group_code) redirect("/worship?message="+encodeURIComponent("Define o grupo da escala antes de preencher a equipa."));
+  if(scheduleError||!schedule) redirect("/worship?view=mine&message="+encodeURIComponent(scheduleError?.message??"Escala não encontrada."));
+  if(!schedule.group_code) redirect("/worship?view=mine&message="+encodeURIComponent("Define o grupo da escala antes de preencher a equipa."));
 
   const dateParts=new Intl.DateTimeFormat("en-GB",{
     timeZone:"Europe/Lisbon",year:"numeric",month:"2-digit",day:"2-digit"
@@ -630,11 +633,11 @@ export async function autoAssignWorshipGroup(formData:FormData){
     .select("membership_id,roles")
     .eq("group_code",schedule.group_code)
     .eq("active",true);
-  if(profileError) redirect("/worship?message="+encodeURIComponent(profileError.message));
+  if(profileError) redirect("/worship?view=mine&message="+encodeURIComponent(profileError.message));
 
   const membershipIds=(profiles??[]).map((p:any)=>p.membership_id);
   if(!membershipIds.length){
-    redirect("/worship?message="+encodeURIComponent("Nenhum membro ativo configurado no Grupo "+schedule.group_code+"."));
+    redirect("/worship?view=mine&message="+encodeURIComponent("Nenhum membro ativo configurado no Grupo "+schedule.group_code+"."));
   }
 
   const [{data:memberships,error:membershipError},{data:unavailable,error:unavailableError},{data:existing,error:existingError}]=await Promise.all([
@@ -643,7 +646,7 @@ export async function autoAssignWorshipGroup(formData:FormData){
     supabase.from("worship_schedule_members").select("membership_id,role").eq("schedule_id",scheduleId)
   ]);
   if(membershipError||unavailableError||existingError){
-    redirect("/worship?message="+encodeURIComponent(membershipError?.message??unavailableError?.message??existingError?.message??"Erro ao validar equipa."));
+    redirect("/worship?view=mine&message="+encodeURIComponent(membershipError?.message??unavailableError?.message??existingError?.message??"Erro ao validar equipa."));
   }
 
   const activeIds=new Set((memberships??[]).filter((m:any)=>m.status==="active").map((m:any)=>m.id));
@@ -660,12 +663,12 @@ export async function autoAssignWorshipGroup(formData:FormData){
 
   if(rows.length){
     const {error}=await supabase.from("worship_schedule_members").insert(rows);
-    if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+    if(error) redirect("/worship?view=mine&message="+encodeURIComponent(error.message));
   }
 
   const skippedUnavailable=unavailableIds.size;
   revalidatePath("/worship");
-  redirect("/worship?message="+encodeURIComponent(
+  redirect("/worship?view=mine&message="+encodeURIComponent(
     rows.length+" membro"+(rows.length===1?"":"s")+" adicionado"+(rows.length===1?"":"s")+
     (skippedUnavailable?" · "+skippedUnavailable+" membro"+(skippedUnavailable===1?"":"s")+" "+(skippedUnavailable===1?"indisponível":"indisponíveis")+" ignorado"+(skippedUnavailable===1?"":"s"):"")
   ));
@@ -677,13 +680,13 @@ export async function markWorshipAttendance(formData:FormData){
   const assignmentId=String(formData.get("assignmentId")??"");
   const attendance=String(formData.get("attendance")??"completed");
   if(!["assigned","completed"].includes(attendance)){
-    redirect("/worship?message="+encodeURIComponent("Estado de presença inválido."));
+    redirect("/worship?view=mine&message="+encodeURIComponent("Estado de presença inválido."));
   }
   const {error}=await supabase
     .from("worship_schedule_members")
     .update({attendance_status:attendance})
     .eq("id",assignmentId);
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  if(error) redirect("/worship?view=mine&message="+encodeURIComponent(error.message));
   revalidatePath("/worship");
 }
 
@@ -725,9 +728,9 @@ export async function requestWorshipSubstitution(formData:FormData){
   const proposedMembershipId=String(formData.get("proposedMembershipId")??"").trim()||null;
   const requesterNote=String(formData.get("requesterNote")??"").trim()||null;
   const {data:assignment,error:assignmentError}=await supabase.from("worship_schedule_members").select("id,membership_id").eq("id",assignmentId).maybeSingle();
-  if(assignmentError||!assignment) redirect("/worship?message="+encodeURIComponent(assignmentError?.message??"Escala não encontrada."));
+  if(assignmentError||!assignment) redirect("/worship?view=mine&message="+encodeURIComponent(assignmentError?.message??"Escala não encontrada."));
   const {data:ownMembership}=await supabase.from("network_memberships").select("id").eq("id",assignment.membership_id).eq("user_id",String(uid)).eq("status","active").maybeSingle();
-  if(!ownMembership) redirect("/worship?message="+encodeURIComponent("Só podes pedir substituição para a tua própria escala."));
+  if(!ownMembership) redirect("/worship?view=mine&message="+encodeURIComponent("Só podes pedir substituição para a tua própria escala."));
   const {error}=await supabase.from("worship_substitution_requests").insert({
     assignment_id:assignmentId,
     requested_by_membership_id:ownMembership.id,
@@ -735,9 +738,9 @@ export async function requestWorshipSubstitution(formData:FormData){
     requester_note:requesterNote,
     status:"requested"
   });
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  if(error) redirect("/worship?view=mine&message="+encodeURIComponent(error.message));
   revalidatePath("/worship");
-  redirect("/worship?message="+encodeURIComponent("Pedido de substituição registado."));
+  redirect("/worship?view=mine&message="+encodeURIComponent("Pedido de substituição registado."));
 }
 
 export async function acceptWorshipSubstitution(formData:FormData){
@@ -748,15 +751,15 @@ export async function acceptWorshipSubstitution(formData:FormData){
   const requestId=String(formData.get("requestId")??"");
   const note=String(formData.get("note")??"").trim()||null;
   const {data:req,error:reqError}=await supabase.from("worship_substitution_requests").select("id,proposed_membership_id,status").eq("id",requestId).maybeSingle();
-  if(reqError||!req) redirect("/worship?message="+encodeURIComponent(reqError?.message??"Pedido não encontrado."));
+  if(reqError||!req) redirect("/worship?view=mine&message="+encodeURIComponent(reqError?.message??"Pedido não encontrado."));
   const {data:mine}=req.proposed_membership_id
     ?await supabase.from("network_memberships").select("id").eq("id",req.proposed_membership_id).eq("user_id",String(uid)).eq("status","active").maybeSingle()
     :{data:null as any};
-  if(!mine) redirect("/worship?message="+encodeURIComponent("Este pedido não está dirigido à tua conta."));
+  if(!mine) redirect("/worship?view=mine&message="+encodeURIComponent("Este pedido não está dirigido à tua conta."));
   const {error}=await supabase.from("worship_substitution_requests").update({
     status:"accepted",substitute_note:note,accepted_at:new Date().toISOString(),updated_at:new Date().toISOString()
   }).eq("id",requestId);
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  if(error) redirect("/worship?view=mine&message="+encodeURIComponent(error.message));
   revalidatePath("/worship");
 }
 
@@ -768,28 +771,28 @@ export async function decideWorshipSubstitution(formData:FormData){
   const requestId=String(formData.get("requestId")??"");
   const decision=String(formData.get("decision")??"");
   const leaderNote=String(formData.get("leaderNote")??"").trim()||null;
-  if(!["approved","rejected"].includes(decision)) redirect("/worship?message="+encodeURIComponent("Decisão inválida."));
+  if(!["approved","rejected"].includes(decision)) redirect("/worship?view=mine&message="+encodeURIComponent("Decisão inválida."));
   const {data:req,error:reqError}=await supabase.from("worship_substitution_requests")
     .select("id,assignment_id,proposed_membership_id,status")
     .eq("id",requestId).maybeSingle();
-  if(reqError||!req) redirect("/worship?message="+encodeURIComponent(reqError?.message??"Pedido não encontrado."));
+  if(reqError||!req) redirect("/worship?view=mine&message="+encodeURIComponent(reqError?.message??"Pedido não encontrado."));
   if(decision==="approved"){
-    if(req.status!=="accepted"||!req.proposed_membership_id) redirect("/worship?message="+encodeURIComponent("O substituto precisa aceitar antes da validação do líder."));
+    if(req.status!=="accepted"||!req.proposed_membership_id) redirect("/worship?view=mine&message="+encodeURIComponent("O substituto precisa aceitar antes da validação do líder."));
     const {data:assignment,error:assignmentError}=await supabase.from("worship_schedule_members").select("id,schedule_id,role").eq("id",req.assignment_id).maybeSingle();
-    if(assignmentError||!assignment) redirect("/worship?message="+encodeURIComponent(assignmentError?.message??"Atribuição não encontrada."));
+    if(assignmentError||!assignment) redirect("/worship?view=mine&message="+encodeURIComponent(assignmentError?.message??"Atribuição não encontrada."));
     const {data:conflict}=await supabase.from("worship_schedule_members")
       .select("id").eq("schedule_id",assignment.schedule_id).eq("membership_id",req.proposed_membership_id).eq("role",assignment.role??"").maybeSingle();
-    if(conflict) redirect("/worship?message="+encodeURIComponent("O substituto já está escalado nesta função."));
+    if(conflict) redirect("/worship?view=mine&message="+encodeURIComponent("O substituto já está escalado nesta função."));
     const {error:updateAssignmentError}=await supabase.from("worship_schedule_members")
       .update({membership_id:req.proposed_membership_id,attendance_status:"assigned"})
       .eq("id",req.assignment_id);
-    if(updateAssignmentError) redirect("/worship?message="+encodeURIComponent(updateAssignmentError.message));
+    if(updateAssignmentError) redirect("/worship?view=mine&message="+encodeURIComponent(updateAssignmentError.message));
     await supabase.from("worship_assignment_responses").delete().eq("assignment_id",req.assignment_id);
   }
   const {error}=await supabase.from("worship_substitution_requests").update({
     status:decision,leader_note:leaderNote,decided_at:new Date().toISOString(),decided_by:String(uid),updated_at:new Date().toISOString()
   }).eq("id",requestId);
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  if(error) redirect("/worship?view=mine&message="+encodeURIComponent(error.message));
   revalidatePath("/worship");
 }
 
