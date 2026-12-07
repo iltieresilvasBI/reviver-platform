@@ -24,6 +24,13 @@ function roleLabel(value:string|null|undefined){
   return roleOptions.find(([v])=>v===value)?.[1]??value??"Função não definida";
 }
 
+function scheduleDateParts(value:string){
+  const date=new Date(value);
+  const parts=new Intl.DateTimeFormat("pt-PT",{timeZone:"Europe/Lisbon",day:"2-digit",month:"short",weekday:"short"}).formatToParts(date);
+  const get=(type:string)=>parts.find(part=>part.type===type)?.value??"";
+  return {day:get("day"),month:get("month").replace(".","").toUpperCase(),weekday:get("weekday")};
+}
+
 export default async function WorshipPage({searchParams}:{searchParams:Promise<{message?:string;view?:string}>}){
   const qs=await searchParams;
   const ctx=await getAccessContext();
@@ -107,8 +114,8 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
       <div className="member-readonly">
         {canLead&&<div className="button-row" style={{marginBottom:16}}><Link className="button" href="/worship">← Voltar à gestão</Link></div>}
         <section className="hero-card">
-          <p className="eyebrow">ÁREA DO INTEGRANTE</p>
-          <h2>As tuas próximas participações.</h2>
+          <p className="eyebrow">MINHAS ESCALAS</p>
+          <h2>Onde vais servir.</h2>
           <p className="readonly-note">Consulta a tua escala, confirma a presença ou pede uma troca. A liderança organiza os cultos.</p>
           <div className="button-row" style={{marginTop:18}}>
             <a className="button primary" href="#my-schedules">Ver minhas escalas</a>
@@ -117,6 +124,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
           </div>
         </section>
 
+        <div className="worship-tabs"><a href="#my-schedules" aria-current="page">Próximas</a><Link href="/worship/repertoire">Repertório</Link><Link href="/worship/substitutions">Trocas</Link></div>
         <div id="my-schedules" className="section-title"><div><p className="eyebrow">ESCALAS</p><h2>Minhas próximas participações</h2></div><span className="muted small">Definidas pela gestão do Louvor</span></div>
         <div className="list">{memberSchedules.length===0?<div className="empty">Não tens nenhuma escala futura atribuída.</div>:memberSchedules.map(schedule=>{
           const myRoles = (assignments ?? []).filter(assignment => assignment.schedule_id === schedule.id);
@@ -124,9 +132,14 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
           const rehearsal = (rehearsals ?? []).find(item => item.schedule_id === schedule.id);
           return <article className="card" id={"schedule-"+schedule.id} key={schedule.id}>
             <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
-              <div>
+              <div className="worship-service-date" aria-label={formatWorshipDateTime(schedule.starts_at)}>
+                <span>{scheduleDateParts(schedule.starts_at).weekday.toUpperCase()}</span>
+                <strong>{scheduleDateParts(schedule.starts_at).day}</strong>
+                <small>{scheduleDateParts(schedule.starts_at).month}</small>
+              </div>
+              <div className="worship-service-details">
                 {schedule.group_code&&<span className="pill gold">Grupo {schedule.group_code}</span>}
-                <h3 style={{fontSize:22,margin:"10px 0 5px"}}>{schedule.title}</h3>
+                <h3 style={{fontSize:19,margin:"10px 0 5px"}}>{schedule.title}</h3>
                 <div className="muted small">{formatWorshipDateTime(schedule.starts_at)}{schedule.call_time?" · chegada "+formatWorshipDateTime(schedule.call_time):""}{schedule.location?" · "+schedule.location:""}</div>
               </div>
               {schedule.publication_state==="published"&&<a className="button" href={"/worship/calendar?schedule="+encodeURIComponent(schedule.id)}>Adicionar ao calendário</a>}
@@ -211,8 +224,8 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
     {qs.message&&<div className="notice" role="status" style={{marginBottom:16}}>{qs.message}</div>}
     {scheduleDataError&&<p className="notice warn" role="status">Não foi possível carregar todos os dados das escalas. Tenta novamente.</p>}
     <section className="hero-card">
-      <p className="eyebrow">MINISTÉRIO DE LOUVOR · GESTÃO</p>
-      <h2>O que precisa de fazer?</h2>
+      <p className="eyebrow">ORGANIZAÇÃO DA EQUIPA</p>
+      <h2>Escalas do ministério, num só lugar.</h2>
       <p>Crie uma escala, escolha a equipa e as músicas, publique e acompanhe as respostas.</p>
       <div className="button-row" style={{marginTop:18}}>
         <a className="button primary" href="/worship/schedules/new">+ Nova escala</a>
@@ -221,7 +234,8 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         <a className="button" href="/worship/substitutions">Trocas</a>
       </div>
     </section>
-    <section aria-labelledby="leader-schedules-heading" style={{marginTop:26}}>
+    <div className="worship-tabs" aria-label="Atalhos do ministério"><Link href="/worship" aria-current="page">Próximas escalas</Link><Link href="/worship/rotacao">Calendário de grupos</Link><Link href="/worship/team">Integrantes</Link><Link href="/worship/repertoire">Músicas</Link></div>
+    <section aria-labelledby="leader-schedules-heading" style={{marginTop:18}}>
       <div className="section-title"><div><p className="eyebrow">ESCALAS</p><h2 id="leader-schedules-heading">Próximos cultos</h2></div><span className="muted small">{upcomingSchedules.length} agendado{upcomingSchedules.length===1?"":"s"}</span></div>
       <div className="list">
         {upcomingSchedules.length===0?<div className="card"><p>Ainda não existem escalas futuras.</p><Link className="button primary" href="/worship/schedules/new">Criar a primeira escala</Link></div>
@@ -234,13 +248,20 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
           const musicCount=(scheduleSongs??[]).filter(song=>song.schedule_id===schedule.id).length;
           return <article className="card worship-service-card" key={schedule.id}>
             <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
-              <div>
+              <div className="worship-service-date" aria-label={formatWorshipDateTime(schedule.starts_at)}>
+                <span>{scheduleDateParts(schedule.starts_at).weekday.toUpperCase()}</span>
+                <strong>{scheduleDateParts(schedule.starts_at).day}</strong>
+                <small>{scheduleDateParts(schedule.starts_at).month}</small>
+              </div>
+              <div className="worship-service-details">
                 <div className="button-row"><span className="pill gold">Grupo {schedule.group_code??"—"}</span><span className={schedule.publication_state==="published"?"pill ok":"pill"}>{schedule.publication_state==="published"?"Publicada":"Por publicar"}</span></div>
                 <h3>{schedule.title}</h3>
-                <p className="muted small">{formatWorshipDateTime(schedule.starts_at)} · {team.length} atribuições · {musicCount} músicas</p>
-                {schedule.publication_state==="published"&&team.length>0&&<p className="muted small">
-                  {counts.confirmed} confirmadas · {counts.pending} pendentes · {counts.declined} indisponíveis
-                </p>}
+                <p className="muted small">{formatWorshipDateTime(schedule.starts_at)} · {team.length} integrantes · {musicCount} músicas</p>
+                {schedule.publication_state==="published"&&team.length>0&&<div className="worship-service-progress" aria-label="Respostas da equipa">
+                  <span>✓ {counts.confirmed} confirmadas</span>
+                  <span>◷ {counts.pending} pendentes</span>
+                  {counts.declined>0&&<span>! {counts.declined} indisponíveis</span>}
+                </div>}
               </div>
               <div className="button-row">
                 <a className="button primary" href={"/worship/schedules/new?schedule="+schedule.id+"&step=participants"}>Gerir escala</a>
