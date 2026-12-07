@@ -108,7 +108,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
     ]);
     const memberSchedules = upcomingSchedules;
     const myUnavailability = unavailability ?? [];
-    return <AppShell title="Meu Louvor" active="/worship" email={ctx.email} variant="worship-member">
+    return <AppShell title="Meu Louvor" active="/worship" email={ctx.email} variant="worship-member" isGeneralAdmin={ctx.isAdmin} showRoleSwitcher={canLead} currentWorshipView="member">
       {qs.message&&<div className="notice" role="status" style={{marginBottom:16}}>{qs.message}</div>}
       {scheduleDataError&&<p className="notice warn" role="status">Não foi possível carregar todos os dados das escalas. Tenta novamente.</p>}
       <div className="member-readonly">
@@ -220,7 +220,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
     </AppShell>;
   }
 
-  return <AppShell title="Gestão do Louvor" active="/worship" email={ctx.email} variant="worship-leader">
+  return <AppShell title="Gestão do Louvor" active="/worship" email={ctx.email} variant="worship-leader" isGeneralAdmin={ctx.isAdmin} showRoleSwitcher={canLead} currentWorshipView="manager">
     {qs.message&&<div className="notice" role="status" style={{marginBottom:16}}>{qs.message}</div>}
     {scheduleDataError&&<p className="notice warn" role="status">Não foi possível carregar todos os dados das escalas. Tenta novamente.</p>}
     <section className="hero-card">
