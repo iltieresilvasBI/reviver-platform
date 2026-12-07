@@ -5,6 +5,7 @@ import {getAccessContext} from "@/lib/auth";
 import {getWhatsAppConfigStatus} from "@/lib/whatsapp";
 import {formatWorshipDateTime,worshipDateKey,worshipResponseStatus} from "@/lib/worship-schedule";
 import {createScheduleAndContinue} from "./actions";
+import {WorshipGroupSelection} from "./group-selection";
 import {
   assignWorshipMember,
   autoAssignWorshipGroup,
@@ -55,6 +56,38 @@ export default async function NewWorshipSchedulePage({
       <section className="hero-card"><h2>Acesso de liderança necessário.</h2><Link className="button" href="/worship">Voltar</Link></section>
     </AppShell>;
   }
+
+  // Group preview is read-only and includes pre-registrations to explain pending activation.
+  const [{data:allProfiles},{data:allDirectory},{data:fixedGroups},{data:fixedMembers},{data:preRegistered}]=await Promise.all([
+    ctx.supabase.from("worship_member_profiles").select("membership_id,group_code,roles,active").eq("active",true),
+    ctx.supabase.rpc("worship_member_directory"),
+    ctx.supabase.from("worship_instrument_groups").select("id,name").eq("active",true).order("name"),
+    ctx.supabase.from("worship_instrument_group_members").select("group_id,membership_id,instrument"),
+    ctx.supabase.from("ministry_person_assignments").select("group_code,roles,active,ministry_people!inner(id,full_name,linked_user_id)").eq("network_id",network?.id??"00000000-0000-0000-0000-000000000000").eq("active",true)
+  ]);
+  const previewPerson=new Map((allDirectory??[]).map((person:any)=>[person.membership_id,person]));
+  const vocalPreview:Record<string,{id:string;name:string;role:string;ready:boolean}[]>={A:[],B:[],C:[],D:[]};
+  for(const p of allProfiles??[]){
+    if(!p.group_code||!vocalPreview[p.group_code]) continue;
+    const m=previewPerson.get(p.membership_id) as any;
+    if(m?.status!=="active") continue;
+    const role=(p.roles??[]).find((r:string)=>r==="cantor_principal"||r==="backing_vocal");
+    if(role) vocalPreview[p.group_code].push({id:p.membership_id,name:m.display_name||m.email||"Integrante",role:roleLabel(role),ready:true});
+  }
+  for(const entry of preRegistered??[]){
+    if(!entry.group_code||!vocalPreview[entry.group_code]) continue;
+    const person=Array.isArray(entry.ministry_people)?entry.ministry_people[0]:entry.ministry_people;
+    if(!person||person.linked_user_id) continue;
+    const role=(entry.roles??[]).find((r:string)=>r==="cantor_principal"||r==="backing_vocal");
+    if(role) vocalPreview[entry.group_code].push({id:person.id,name:person.full_name||"Integrante",role:roleLabel(role),ready:false});
+  }
+  const instrumentPreview=(fixedGroups??[]).map(g=>({
+    id:g.id,name:g.name,
+    people:(fixedMembers??[]).filter(m=>m.group_id===g.id).map(m=>{
+      const person=previewPerson.get(m.membership_id) as any;
+      return {id:m.membership_id,name:person?.display_name||person?.email||"Integrante",role:roleLabel(m.instrument),ready:person?.status==="active"};
+    })
+  }));
 
   const scheduleId=qs.schedule??"";
   const step=scheduleId&&["details","participants","songs","run-sheet","review"].includes(qs.step??"")?(qs.step as string):"details";
@@ -165,8 +198,8 @@ export default async function NewWorshipSchedulePage({
         <div className="field"><label>Título da escala</label><input name="title" required placeholder="Culto de domingo"/></div>
         <div className="grid grid-2">
           <div className="field"><label>Tipo de culto</label><select name="serviceType" required defaultValue=""><option value="" disabled>Selecionar</option>{["Culto de domingo","Ceia","Jovens","Mulheres","Homens","Kids","Vigília","Oração","Evangelístico","Conferência","Especial"].map(x=><option key={x}>{x}</option>)}</select></div>
-          <div className="field"><label>Grupo vocal</label><select name="groupCode"><option value="">Sem grupo</option>{["A","B","C","D"].map(g=><option key={g}>{g}</option>)}</select></div>
-        </div>
+          </div>
+        <WorshipGroupSelection vocals={vocalPreview} instruments={instrumentPreview}/>
         <div className="grid grid-2">
           <div className="field"><label>Data e hora</label><input name="startsAt" type="datetime-local" required/></div>
           <div className="field"><label>Hora de chegada</label><input name="callTime" type="datetime-local"/></div>
@@ -189,13 +222,15 @@ export default async function NewWorshipSchedulePage({
         <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
           <div><p className="eyebrow">PARTICIPANTES</p><h2>{participantCount} pessoa{participantCount===1?"":"s"} na escala</h2></div>
           <div className="button-row">
-            <form action={autoAssignWorshipGroup}><input type="hidden" name="scheduleId" value={schedule.id}/><SubmitButton className="button primary" disabled={!schedule.group_code} pendingText="A preencher vocais…">Preencher vocais · Grupo {schedule.group_code??"—"}</SubmitButton></form>
+            <form action={autoAssignWorshipGroup}><input type="hidden" name="scheduleId" value={schedule.id}/><SubmitButton className="button primary" disabled={!schedule.group_code} pendingText="A preencher vocais…">Repor vocais · Grupo {schedule.group_code??"—"}</SubmitButton></form>
           </div>
         </div>
 
         <form action={autoFillBand} className="card form-grid">
           <input type="hidden" name="scheduleId" value={schedule.id}/>
-          <p className="eyebrow">BANDA</p>
+          <p className="eyebrow">BANDA · ALTERNATIVA AUTOMÁTICA</p>
+          <div className="button-row"><Link className="button" href="/worship/instrument-groups">Gerir grupos instrumentais</Link></div>
+          <p className="muted small">Usa esta opção apenas se não pretendes usar um grupo instrumental fixo. A seleção automática escolhe por função e disponibilidade.</p>
           <div className="grid grid-2">
             <div className="field"><label>Combinação de instrumentistas</label><select name="templateId" required defaultValue=""><option value="" disabled>Selecionar combinação</option>{(bandTemplates??[]).filter((t:any)=>!t.service_types?.length||t.service_types.includes(schedule.service_type)).map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
             <div className="field"><label>Rotatividade</label><div className="notice">Escolhe automaticamente instrumentistas disponíveis com menor carga recente.</div></div>

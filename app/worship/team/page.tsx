@@ -64,6 +64,7 @@ export default async function WorshipTeamPage({searchParams}:{
         <Link className="button primary" href="/worship/team?add=1#add-member">+ Adicionar integrante</Link>
         <a className="button" href="#pre-registered">Pré-cadastrados ({pendingRegistrations.length})</a>
         <a className="button" href="#members">Grupos e funções</a>
+        <Link className="button" href="/worship/instrument-groups">Grupos instrumentais</Link>
         <Link className="button" href="/worship">Voltar às escalas</Link>
       </div>
     </section>
