@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 type WorshipTheme="dark"|"light";
 
 export function WorshipThemeToggle(){
-  const [theme,setTheme]=useState<WorshipTheme>("dark");
+  const [theme,setTheme]=useState<WorshipTheme>("light");
 
   useEffect(()=>{
-    const saved=(window.localStorage.getItem("reviver-worship-theme")==="light"?"light":"dark") as WorshipTheme;
+    const saved=(window.localStorage.getItem("reviver-worship-theme")==="dark"?"dark":"light") as WorshipTheme;
     setTheme(saved);
     document.body.dataset.worshipTheme=saved;
     return ()=>{ delete document.body.dataset.worshipTheme; };
