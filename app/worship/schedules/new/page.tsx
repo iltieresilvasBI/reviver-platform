@@ -201,8 +201,6 @@ export default async function NewWorshipSchedulePage({
           </div>
         <WorshipGroupSelection vocals={vocalPreview} instruments={instrumentPreview}/>
         <div className="grid grid-2">
-        </div>
-        <div className="grid grid-2">
           <div className="field"><label>Data e hora</label><input name="startsAt" type="datetime-local" required/></div>
           <div className="field"><label>Hora de chegada</label><input name="callTime" type="datetime-local"/></div>
         </div>
@@ -231,6 +229,7 @@ export default async function NewWorshipSchedulePage({
         <form action={autoFillBand} className="card form-grid">
           <input type="hidden" name="scheduleId" value={schedule.id}/>
           <p className="eyebrow">BANDA · ALTERNATIVA AUTOMÁTICA</p>
+          <div className="button-row"><Link className="button" href="/worship/instrument-groups">Gerir grupos instrumentais</Link></div>
           <p className="muted small">Usa esta opção apenas se não pretendes usar um grupo instrumental fixo. A seleção automática escolhe por função e disponibilidade.</p>
           <div className="grid grid-2">
             <div className="field"><label>Combinação de instrumentistas</label><select name="templateId" required defaultValue=""><option value="" disabled>Selecionar combinação</option>{(bandTemplates??[]).filter((t:any)=>!t.service_types?.length||t.service_types.includes(schedule.service_type)).map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
