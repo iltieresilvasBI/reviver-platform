@@ -143,7 +143,7 @@ export default async function WorshipTeamPage({searchParams}:{
     <section id="pre-registered" style={{marginTop:24}}>
       <div className="section-title"><div><p className="eyebrow">REGISTOS DO MINISTÉRIO</p><h2>À espera de criação de conta</h2></div><span className="muted small">{displayedPending.length} pessoa{displayedPending.length===1?"":"s"}</span></div>
       <p className="muted small" style={{marginBottom:14}}>Define grupos, funções e backups enquanto a conta aguarda ativação. Ao confirmarem o mesmo e-mail, as pessoas passam a receber os pedidos de troca no portal.</p>
-      <div className="list">
+      <div className="list worship-directory-list">
         {displayedPending.length===0
           ?<div className="empty">Nenhuma pessoa com registo pendente. Os cadastros ativados aparecem na lista de integrantes.</div>
           :displayedPending.map((entry:any)=>{
@@ -154,7 +154,7 @@ export default async function WorshipTeamPage({searchParams}:{
             const identity="person:"+entry.person_id;
             const functions=(entry.roles??[]).filter((value:string)=>roles.some(([id])=>id===value)) as string[];
             return <article className="card worship-person-card" key={entry.person_id}>
-              <div className="list-row" style={{padding:0,border:0}}>
+              <div className="worship-person-header">
               <div className="worship-person-summary">
                 <span className="worship-avatar" aria-hidden="true">{initials}</span>
                 <div>
@@ -168,9 +168,9 @@ export default async function WorshipTeamPage({searchParams}:{
               </div>
               {ctx.isAdmin&&<AccessToggle directory name={name} id={entry.person_id} active={entry.active} group={selectedGroup}/>}
               </div>
-              {entry.active&&<details style={{marginTop:12}} open={qs.member===identity?true:undefined}>
+              {entry.active&&<details className="worship-person-details" open={qs.member===identity?true:undefined}>
                 <summary>Grupo, funções e backups</summary>
-              <form action={saveDirectoryRoles} className="form-grid" style={{marginTop:16}}>
+              <form action={saveDirectoryRoles} className="form-grid">
                 <input type="hidden" name="primaryMembershipId" value={identity}/>
                 <div className="field">
                   <label htmlFor={"directory-group-"+entry.person_id}>Grupo vocal</label>
@@ -208,7 +208,7 @@ export default async function WorshipTeamPage({searchParams}:{
 
     <section id="members" style={{marginTop:24}}>
       <div className="section-title"><h2>{selectedGroup?"Grupo "+selectedGroup:"Integrantes e backups"}</h2><span className="muted small">{displayed.length} integrante{displayed.length===1?"":"s"}</span></div>
-      <div className="list">
+      <div className="list worship-directory-list">
         {displayed.length===0&&<div className="empty">Nenhum integrante neste grupo. Abre «Adicionar integrante» ou escolhe outro grupo.</div>}
         {displayed.map((member:any)=>{
           const profile=profileById.get(member.membership_id) as any;
@@ -219,14 +219,14 @@ export default async function WorshipTeamPage({searchParams}:{
           const initials=memberName.trim().split(/\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
           const accessActive=member.status==="active"&&profile?.active!==false;
           return <article className="card worship-person-card" key={member.membership_id}>
-            <div className="list-row" style={{padding:0,border:0}}>
+            <div className="worship-person-header">
               <div className="worship-person-summary"><span className="worship-avatar" aria-hidden="true">{initials}</span><div><strong>{memberName}</strong><div className="worship-person-tags"><span className="pill gold">Grupo {profile?.group_code??"—"}</span><span className="muted small">{memberRoles.length?memberRoles.map(labelRole).join(" · "):"Funções por definir"}</span><span className="muted small">· {memberBackups.length} backups</span></div></div></div>
               {ctx.isAdmin&&<AccessToggle name={memberName} id={member.membership_id} active={accessActive} group={selectedGroup}/>}
             </div>
             {!accessActive&&<p className="muted small">Acesso ao Louvor desativado</p>}
-            {accessActive&&<details style={{marginTop:12}} open={qs.member===member.membership_id?true:undefined}>
+            {accessActive&&<details className="worship-person-details" open={qs.member===member.membership_id?true:undefined}>
               <summary>Grupo, funções e backups</summary>
-            <form action={saveTeamMember} className="form-grid" style={{marginTop:16}}>
+            <form action={saveTeamMember} className="form-grid">
               <input type="hidden" name="membershipId" value={member.membership_id}/><input type="hidden" name="returnGroup" value={selectedGroup}/>
               <div className="field"><label>Grupo vocal</label><select name="groupCode" defaultValue={profile?.group_code??""}><option value="">Sem grupo</option>{groups.map(g=><option key={g} value={g}>Grupo {g}</option>)}</select></div>
               <fieldset className="card"><legend>Funções que pode exercer</legend><div className="grid grid-3">
