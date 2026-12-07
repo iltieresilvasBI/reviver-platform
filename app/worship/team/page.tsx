@@ -48,7 +48,10 @@ export default async function WorshipTeamPage({searchParams}:{
   const displayed=active.filter((m:any)=>!selectedGroup||profileById.get(m.membership_id)?.group_code===selectedGroup)
     .sort((a:any,b:any)=>String(a.display_name||a.email).localeCompare(String(b.display_name||b.email),"pt-PT"));
   const pending=people.filter((m:any)=>m.status==="pending");
-  const countFor=(g:string)=>active.filter((m:any)=>profileById.get(m.membership_id)?.group_code===g).length;
+  const countFor=(g:string)=>active.filter((m:any)=>profileById.get(m.membership_id)?.group_code===g).length
+    +pendingRegistrations.filter((m:any)=>m.group_code===g).length;
+  const totalWithPending=active.length+pendingRegistrations.length;
+  const displayedPending=pendingRegistrations.filter((m:any)=>!selectedGroup||m.group_code===selectedGroup);
 
   return <AppShell title="Equipa e grupos" active="/worship/team" email={ctx.email} variant="worship-leader" isGeneralAdmin={ctx.isAdmin} showRoleSwitcher={canLead}>
     {qs.message&&<div className="notice" role="status">{qs.message}</div>}
@@ -67,10 +70,10 @@ export default async function WorshipTeamPage({searchParams}:{
 
     <nav className="worship-tabs" aria-label="Secções do ministério"><Link href="/worship">Escalas</Link><Link href="/worship/team" aria-current="page">Integrantes</Link><Link href="/worship/rotacao">Grupos</Link><Link href="/worship/repertoire">Repertório</Link></nav>
     <section aria-label="Grupos vocais" style={{marginTop:22}}>
-      <div className="section-title"><h2>Grupos</h2><span className="muted small">{active.length} integrantes ativos</span></div>
+      <div className="section-title"><h2>Grupos</h2><span className="muted small">{active.length} ativos · {pendingRegistrations.length} pré-cadastrados</span></div>
       <div className="grid grid-5 worship-group-filter">
-        <Link href="/worship/team" className={selectedGroup?"card metric":"card metric worship-focused"}><span>Todos</span><strong>{active.length}</strong></Link>
-        {groups.map(g=><Link className={selectedGroup===g?"card metric worship-focused":"card metric"} href={"/worship/team?group="+g+"#members"} key={g}><span>Grupo {g}</span><strong>{countFor(g)}</strong></Link>)}
+        <Link href="/worship/team" className={selectedGroup?"card metric":"card metric worship-focused"}><span>Todos</span><strong>{totalWithPending}</strong></Link>
+        {groups.filter(g=>countFor(g)>0).map(g=><Link className={selectedGroup===g?"card metric worship-focused":"card metric"} href={"/worship/team?group="+g+"#pre-registered"} key={g}><span>Grupo {g}</span><strong>{countFor(g)}</strong></Link>)}
       </div>
       <p className="muted small" style={{marginTop:10}}>Para criar ou reorganizar um grupo vocal, atribui os integrantes ao respetivo grupo abaixo. A rotação dos cultos mantém-se na configuração da escala.</p>
     </section>
@@ -87,12 +90,12 @@ export default async function WorshipTeamPage({searchParams}:{
     </section>}
 
     <section id="pre-registered" style={{marginTop:24}}>
-      <div className="section-title"><div><p className="eyebrow">REGISTOS DO MINISTÉRIO</p><h2>À espera de criação de conta</h2></div><span className="muted small">{pendingRegistrations.length} pessoa{pendingRegistrations.length===1?"":"s"}</span></div>
-      <p className="muted small" style={{marginBottom:14}}>Estas pessoas já estão no diretório. Para poderem iniciar sessão e receber escalas, devem criar e confirmar uma conta com o mesmo email. Depois, um Administrador Geral pode ativar o respetivo acesso aqui. A função de Gestor do Louvor não concede Administração Geral.</p>
+      <div className="section-title"><div><p className="eyebrow">REGISTOS DO MINISTÉRIO</p><h2>À espera de criação de conta</h2></div><span className="muted small">{displayedPending.length} pessoa{displayedPending.length===1?"":"s"}</span></div>
+      <p className="muted small" style={{marginBottom:14}}>Estas pessoas já estão no diretório e distribuídas pelos grupos de teste. Ao criarem e confirmarem a conta com o mesmo email, o acesso e as escalas serão associados automaticamente na primeira visita ao Louvor. O botão de ativação manual é uma alternativa. Gestor do Louvor não significa Administrador Geral.</p>
       <div className="list">
-        {pendingRegistrations.length===0
+        {displayedPending.length===0
           ?<div className="empty">Nenhuma pessoa com registo pendente. Os cadastros ativados aparecem na lista de integrantes.</div>
-          :pendingRegistrations.map((entry:any)=>{
+          :displayedPending.map((entry:any)=>{
             const person=entry.ministry_people as any;
             const manager=(entry.roles??[]).includes("gestor_louvor");
             const name=String(person.full_name||person.email||"Integrante");
@@ -104,7 +107,7 @@ export default async function WorshipTeamPage({searchParams}:{
                   <strong>{name}</strong>
                   <p className="muted small">{person.email}</p>
                   <div className="worship-person-tags">
-                    <span className={manager?"pill gold":"pill"}>{manager?"Gestor do Louvor (pendente)":"Integrante (pendente)"}</span>
+                    <span className="pill gold">Grupo {entry.group_code??"—"}</span><span className={manager?"pill gold":"pill"}>{manager?"Gestor do Louvor (pendente)":"Integrante (pendente)"}</span>
                     <span className="muted small">Conta ainda não vinculada</span>
                   </div>
                 </div>
