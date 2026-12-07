@@ -133,11 +133,11 @@ export default async function WorshipRepertoirePage({
 
     <form method="get" className="worship-music-search" role="search">
       {memberMode&&<input type="hidden" name="view" value="mine"/>}
-      <label className="worship-music-search-query">
+      <div className="worship-music-search-query">
         <Search size={20} aria-hidden="true"/>
-        <span className="sr-only">Pesquisar músicas por título ou artista</span>
-        <input name="q" defaultValue={qs.q??""} placeholder="Pesquisar músicas ou artistas…" autoComplete="off"/>
-      </label>
+        <input type="search" name="q" aria-label="Pesquisar músicas por título ou artista" defaultValue={qs.q??""}
+          placeholder="Título ou artista" autoComplete="off" enterKeyHint="search"/>
+      </div>
       <button className="button primary" type="submit">Pesquisar</button>
       {(selectedServiceType||selectedTheme||query||sort!=="least")&&<Link className="button" href={memberMode?"/worship/repertoire?view=mine":"/worship/repertoire"}>Limpar</Link>}
       <details className="worship-music-advanced">

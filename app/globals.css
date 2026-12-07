@@ -375,8 +375,10 @@ body[data-worship-theme="dark"] .worship-shell .worship-avatar{background:#3a426
 .worship-shell .worship-music-intro>.button{display:inline-flex;align-items:center;gap:9px}
 .worship-shell .worship-music-search{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px;background:var(--card);border:1px solid var(--border);border-radius:16px}
 .worship-shell .worship-music-search-query{display:flex;align-items:center;gap:12px;flex:1 1 270px;min-width:0;background:var(--bg);border:1px solid var(--border);border-radius:11px;padding:0 15px;color:var(--muted)}
-.worship-shell .worship-music-search-query:focus-within{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-soft)}
-.worship-shell .worship-music-search-query input{background:transparent!important;border:0!important;box-shadow:none!important;min-height:48px;width:100%;outline:0;color:var(--text);font-size:15px}
+.worship-shell .worship-music-search-query:focus-within{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.worship-shell .worship-music-search-query>svg{flex-shrink:0}
+.worship-shell .worship-music-search-query input{background:transparent!important;border:0!important;box-shadow:none!important;min-height:48px;min-width:0;flex:1;width:100%;padding:0;color:var(--text);font-size:16px}
+#page-content .worship-music-search-query input:focus-visible{outline:none}
 .worship-shell .worship-music-search-query input::placeholder{color:var(--muted)}
 .worship-shell .worship-music-advanced{width:100%;border-top:1px solid var(--border);padding-top:11px}
 .worship-shell .worship-music-advanced summary{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;font-weight:750;cursor:pointer;width:max-content;list-style:none}
