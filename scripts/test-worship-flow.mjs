@@ -18,6 +18,7 @@ for(const route of routes){
 const main=read("app/worship/page.tsx");
 const team=read("app/worship/team/page.tsx");
 const teamActions=read("app/worship/team/actions.ts");
+const preregistrationActions=read("app/worship/team/preregistration-actions.ts");
 const backupPicker=read("app/worship/team/backup-picker.tsx");
 const shell=read("components/app-shell.tsx");
 const subs=read("app/worship/substitutions/page.tsx");
@@ -34,6 +35,12 @@ const rotation=read("app/worship/rotacao/page.tsx");
 const usersAdmin=read("app/admin/utilizadores/page.tsx");
 
 const contracts=[
+  [team,'id="pre-registered"',"Pre-registered member directory section exists"],
+  [team,'Ativar após registo',"Pending people have an explicit activation control"],
+  [team,'Gestor do Louvor (pendente)',"Manager nomination is distinct from active access"],
+  [team,'action={activatePreregisteredWorshipPerson}',"Verified account activation has a server action"],
+  [preregistrationActions,'ctx.isAdmin',"Only general admins can activate nominated leaders"],
+  [preregistrationActions,'activate_preregistered_worship_person',"Member activation uses verified-account RPC"],
   [team,'href="/worship/team?add=1#add-member"',"Add member CTA opens form instead of a closed details panel"],
   [team,'open={qs.add==="1"}',"New-member panel opens on direct link"],
   [team,'open={qs.member===member.membership_id?true:undefined}',"Edited member remains expanded after saving"],
