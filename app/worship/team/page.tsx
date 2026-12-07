@@ -5,6 +5,7 @@ import {getAccessContext} from "@/lib/auth";
 import {createWorshipMember,decideWorship} from "../actions";
 import {removeManualBackup,saveTeamMember} from "./actions";
 import {BackupPicker} from "./backup-picker";
+import {activatePreregisteredWorshipPerson} from "./preregistration-actions";
 
 const roles=[
   ["cantor_principal","Cantor principal"],["backing_vocal","Backing vocal"],
@@ -30,6 +31,15 @@ export default async function WorshipTeamPage({searchParams}:{
     ctx.supabase.from("worship_member_profiles").select("membership_id,group_code,roles,active"),
     ctx.supabase.from("worship_member_backup_pool").select("primary_membership_id,backup_membership_id,role,priority").eq("active",true).order("priority")
   ]);
+  const {data:worshipNetwork}=await ctx.supabase.from("networks").select("id").eq("slug","worship").maybeSingle();
+  const {data:preRegistered,error:preRegistrationError}=worshipNetwork
+    ?await ctx.supabase.from("ministry_person_assignments")
+      .select("person_id,roles,group_code,active,ministry_people!inner(id,full_name,email,linked_user_id)")
+      .eq("network_id",worshipNetwork.id).eq("active",true)
+    :{data:[],error:null};
+  const pendingRegistrations=(preRegistered??[])
+    .filter((entry:any)=>entry.ministry_people&&!entry.ministry_people.linked_user_id)
+    .sort((a:any,b:any)=>String(a.ministry_people.full_name).localeCompare(String(b.ministry_people.full_name),"pt-PT"));
   const profileById=new Map((profiles??[]).map((p:any)=>[p.membership_id,p]));
   const people=(directory??[]).filter((m:any)=>["active","pending","invited"].includes(m.status));
   const personById=new Map(people.map((p:any)=>[p.membership_id,p]));
@@ -42,14 +52,15 @@ export default async function WorshipTeamPage({searchParams}:{
 
   return <AppShell title="Equipa e grupos" active="/worship/team" email={ctx.email} variant="worship-leader" isGeneralAdmin={ctx.isAdmin} showRoleSwitcher={canLead}>
     {qs.message&&<div className="notice" role="status">{qs.message}</div>}
-    {(dirError||profileError||backupError)&&<div className="notice warn">Alguns dados da equipa não puderam ser carregados. Confirma as permissões e tenta novamente.</div>}
+    {(dirError||profileError||backupError||preRegistrationError)&&<div className="notice warn">Alguns dados da equipa não puderam ser carregados. Confirma as permissões e tenta novamente.</div>}
     <section className="hero-card">
       <p className="eyebrow">PESSOAS E FUNÇÕES</p>
       <h2>A tua equipa, organizada.</h2>
-      <p>Consulta os grupos, edita as funções de cada pessoa e define quem pode substituir quem.</p>
+      <p>Consulta as pessoas pré-cadastradas, ativa o acesso depois da confirmação do email e organiza grupos, funções e backups.</p>
       <div className="button-row" style={{marginTop:16}}>
         <Link className="button primary" href="/worship/team?add=1#add-member">+ Adicionar integrante</Link>
-        <a className="button" href="#members">Organizar grupos e funções</a>
+        <a className="button" href="#pre-registered">Pré-cadastrados ({pendingRegistrations.length})</a>
+        <a className="button" href="#members">Grupos e funções</a>
         <Link className="button" href="/worship">Voltar às escalas</Link>
       </div>
     </section>
@@ -74,6 +85,38 @@ export default async function WorshipTeamPage({searchParams}:{
         </div>
       </article>)}</div>
     </section>}
+
+    <section id="pre-registered" style={{marginTop:24}}>
+      <div className="section-title"><div><p className="eyebrow">REGISTOS DO MINISTÉRIO</p><h2>À espera de criação de conta</h2></div><span className="muted small">{pendingRegistrations.length} pessoa{pendingRegistrations.length===1?"":"s"}</span></div>
+      <p className="muted small" style={{marginBottom:14}}>Estas pessoas já estão no diretório. Para poderem iniciar sessão e receber escalas, devem criar e confirmar uma conta com o mesmo email. Depois, um Administrador Geral pode ativar o respetivo acesso aqui. A função de Gestor do Louvor não concede Administração Geral.</p>
+      <div className="list">
+        {pendingRegistrations.length===0
+          ?<div className="empty">Nenhuma pessoa com registo pendente. Os cadastros ativados aparecem na lista de integrantes.</div>
+          :pendingRegistrations.map((entry:any)=>{
+            const person=entry.ministry_people as any;
+            const manager=(entry.roles??[]).includes("gestor_louvor");
+            const name=String(person.full_name||person.email||"Integrante");
+            const initials=name.trim().split(/\\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
+            return <article className="card list-row" key={entry.person_id}>
+              <div className="worship-person-summary">
+                <span className="worship-avatar" aria-hidden="true">{initials}</span>
+                <div>
+                  <strong>{name}</strong>
+                  <p className="muted small">{person.email}</p>
+                  <div className="worship-person-tags">
+                    <span className={manager?"pill gold":"pill"}>{manager?"Gestor do Louvor (pendente)":"Integrante (pendente)"}</span>
+                    <span className="muted small">Conta ainda não vinculada</span>
+                  </div>
+                </div>
+              </div>
+              {ctx.isAdmin&&<form action={activatePreregisteredWorshipPerson}>
+                <input type="hidden" name="personId" value={entry.person_id}/>
+                <SubmitButton className="button" pendingText="A verificar…">Ativar após registo</SubmitButton>
+              </form>}
+            </article>;
+          })}
+      </div>
+    </section>
 
     <section id="add-member" className="card" style={{marginTop:24}}>
       <details key={qs.add==="1"?"add-open":"add-closed"} open={qs.add==="1"}>
