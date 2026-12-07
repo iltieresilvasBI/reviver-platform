@@ -120,13 +120,14 @@ export async function createWorshipSong(formData:FormData){
   let duplicateQuery=supabase.from("worship_songs").select("id,title,artist").ilike("title",title).eq("active",true).is("archived_at",null).limit(1);
   duplicateQuery=artist?duplicateQuery.ilike("artist",artist):duplicateQuery.is("artist",null);
   const {data:duplicate}=await duplicateQuery.maybeSingle();
-  if(duplicate) redirect("/worship?message="+encodeURIComponent("Esta música já existe no repertório: "+duplicate.title+(duplicate.artist?" — "+duplicate.artist:"")));
+  if(duplicate) redirect("/worship/repertoire?message="+encodeURIComponent("Esta música já existe no repertório: "+duplicate.title+(duplicate.artist?" — "+duplicate.artist:"")));
   const {error}=await supabase.from("worship_songs").insert({
     title,artist,composition_title,version_name,original_key,recommended_key,default_key,bpm,youtube_url,spotify_url,apple_music_url,deezer_url,chord_url,lyrics_url,themes,service_types,notes,created_by:String(uid)
   });
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  if(error) redirect("/worship/repertoire?message="+encodeURIComponent(error.message));
   revalidatePath("/worship");
   revalidatePath("/worship/repertoire");
+  redirect("/worship/repertoire?message="+encodeURIComponent("Música adicionada ao repertório.")+"#song-catalog");
 }
 
 export async function updateWorshipSong(formData:FormData){
@@ -153,9 +154,10 @@ export async function updateWorshipSong(formData:FormData){
   const {error}=await supabase.from("worship_songs").update({
     title,artist,composition_title,version_name,original_key,recommended_key,default_key,bpm,youtube_url,spotify_url,apple_music_url,deezer_url,chord_url,lyrics_url,themes,service_types,notes,updated_at:new Date().toISOString()
   }).eq("id",id);
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  if(error) redirect("/worship/repertoire?message="+encodeURIComponent(error.message));
   revalidatePath("/worship");
   revalidatePath("/worship/repertoire");
+  redirect("/worship/repertoire?edit="+encodeURIComponent(id)+"&message="+encodeURIComponent("Alterações guardadas.")+"#song-"+encodeURIComponent(id));
 }
 
 export async function createWorshipSchedule(formData:FormData){
@@ -196,6 +198,7 @@ export async function setWorshipSongVisibility(formData:FormData){
   if(error) redirect("/worship/repertoire?message="+encodeURIComponent(error.message));
   revalidatePath("/worship/repertoire");
   revalidatePath("/repertorio-da-igreja");
+  redirect("/worship/repertoire?edit="+encodeURIComponent(id)+"&message="+encodeURIComponent(public_visible?"Música tornada pública.":"Música retirada da área pública.")+"#song-"+encodeURIComponent(id));
 }
 
 export async function archiveWorshipSong(formData:FormData){
@@ -208,6 +211,7 @@ export async function archiveWorshipSong(formData:FormData){
   if(error) redirect("/worship/repertoire?message="+encodeURIComponent(error.message));
   revalidatePath("/worship/repertoire");
   revalidatePath("/repertorio-da-igreja");
+  redirect("/worship/repertoire?message="+encodeURIComponent(archived?"Música arquivada.":"Música restaurada.")+"#song-catalog");
 }
 
 export async function updateWorshipPublication(formData:FormData){
