@@ -3,7 +3,7 @@ import {CalendarDays,UsersRound,Music2,ArrowLeftRight,LayoutDashboard,CalendarPl
 import type { ReactNode } from "react";
 import { WorshipThemeToggle } from "@/components/worship-theme-toggle";
 
-type Props = { title:string; eyebrow?:string; active?:string; email?:string; variant?:"default"|"worship-member"|"worship-leader"; children:ReactNode };
+type Props = { title:string; eyebrow?:string; active?:string; email?:string; variant?:"default"|"worship-member"|"worship-leader"; children:ReactNode; isGeneralAdmin?:boolean; showRoleSwitcher?:boolean; currentWorshipView?:"manager"|"member" };
 
 const nav=[
   ["Dashboard","/dashboard"],
@@ -32,7 +32,7 @@ const worshipLeaderNav=[
 
 const worshipIcons:Record<string,typeof CalendarDays>={"/worship":CalendarDays,"/worship/schedules/new":CalendarPlus,"/worship/team":UsersRound,"/worship/repertoire":Music2,"/worship/substitutions":ArrowLeftRight,"/worship/share":MessageSquare,"/worship/rotacao":Repeat2,"/worship/reports":ChartNoAxesColumn,"/worship/band-rotation":Settings2};
 
-export function AppShell({title,eyebrow="REVIVER PLATFORM",active,email,variant="default",children}:Props){
+export function AppShell({title,eyebrow="REVIVER PLATFORM",active,email,variant="default",children,isGeneralAdmin=false,showRoleSwitcher=false,currentWorshipView="manager"}:Props){
   const visibleNav=variant==="worship-member"?worshipMemberNav:variant==="worship-leader"?worshipLeaderNav:nav;
   const isWorship=variant!=="default";
   const navEntries=isWorship?(variant==="worship-leader"?[
@@ -41,11 +41,12 @@ export function AppShell({title,eyebrow="REVIVER PLATFORM",active,email,variant=
   return <div className={isWorship?"app-shell worship-shell":"app-shell"}>
     <aside className="sidebar">
       <div><div className="worship-brand"><div className="brand-mark">R</div><div><p className="eyebrow">{isWorship?"IGREJA REVIVER":eyebrow}</p><h2 className="sidebar-title">Reviver</h2></div></div>
+        {isGeneralAdmin&&<div className="worship-admin-identity"><ShieldCheck size={16}/> Administrador Geral</div>}
         {isWorship&&<p className="worship-nav-caption">{variant==="worship-leader"?"ORGANIZAÇÃO":"MINHA PARTICIPAÇÃO"}</p>}
         <nav className="sidebar-nav">{navEntries.map(([label,href])=>{const Icon=worshipIcons[href]??LayoutDashboard;return <Link className={(active===href||(href==="/worship"&&active?.startsWith("/worship/")&&variant==="default"))?"nav-item active":"nav-item"} href={href} key={href}>{isWorship&&<Icon size={18} strokeWidth={1.8} aria-hidden="true"/>}<span>{label}</span></Link>})}</nav>
       </div>
       <div className="sidebar-footer">{isWorship&&<Link className="worship-back-link" href="/dashboard"><House size={16}/> Início do portal</Link>}{email&&<span className="muted small">{email}</span>}<form action="/auth/logout" method="post"><button className="text-button">Sair</button></form></div>
     </aside>
-    <main className="app-main"><a className="skip-link" href="#page-content">Saltar para o conteúdo</a><header className="page-header"><div><p className="eyebrow">{isWorship?"MINISTÉRIO DE LOUVOR":eyebrow}</p><h1>{title}</h1></div>{active?.startsWith("/worship")&&<WorshipThemeToggle/>}</header><div id="page-content">{children}</div></main>
+    <main className="app-main"><a className="skip-link" href="#page-content">Saltar para o conteúdo</a><header className="page-header"><div><p className="eyebrow">{isWorship?"MINISTÉRIO DE LOUVOR":eyebrow}</p><h1>{title}</h1></div>{active?.startsWith("/worship")&&<div className="worship-header-actions">{showRoleSwitcher&&<nav className="worship-role-switch" aria-label="Alternar perfil do Louvor"><Link href="/worship" aria-current={currentWorshipView==="manager"?"page":undefined} className={currentWorshipView==="manager"?"active":""}>Gestor</Link><Link href="/worship?view=mine" aria-current={currentWorshipView==="member"?"page":undefined} className={currentWorshipView==="member"?"active":""}>Integrante</Link></nav>}<WorshipThemeToggle/></div>}</header><div id="page-content">{children}</div></main>
   </div>
 }
