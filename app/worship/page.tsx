@@ -34,6 +34,9 @@ function scheduleDateParts(value:string){
 export default async function WorshipPage({searchParams}:{searchParams:Promise<{message?:string;view?:string}>}){
   const qs=await searchParams;
   const ctx=await getAccessContext();
+  // Verified preregistered members join their assigned group automatically on first visit.
+  // The RPC only acts on an exact, confirmed email from the administration's roster.
+  const {error:onboardingError}=await ctx.supabase.rpc("join_preregistered_worship");
   const {data:network}=await ctx.supabase.from("networks").select("id").eq("slug","worship").single();
   const {data:membership}=network
     ?await ctx.supabase.from("network_memberships").select("id,role,status,requested_at,approved_at").eq("user_id",ctx.userId).eq("network_id",network.id).maybeSingle()
@@ -45,6 +48,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
   if(!canRead){
     return <AppShell title="Gestão do Louvor" active="/worship" email={ctx.email} variant="worship-leader">
       {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
+      {onboardingError&&<div className="notice warn" role="status">Não foi possível concluir o vínculo automático. Contacta a gestão do Louvor para ativar o teu acesso.</div>}
       <section className="hero-card">
         <p className="eyebrow">ACESSO INTERNO</p><h2>Recursos do Ministério de Louvor</h2>
         <p>Escalas, ensaios, repertório, formação e documentos são reservados a membros aprovados.</p>
