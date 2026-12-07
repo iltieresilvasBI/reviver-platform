@@ -37,7 +37,7 @@ const usersAdmin=read("app/admin/utilizadores/page.tsx");
 
 const contracts=[
   [invite,'/login?next=%2Fworship%3Fview%3Dmine',"Invitation keeps the target member area after signup"],
-  [invite,'confirmar a conta',"Invitation tells participants to confirm email"],
+  [invite,'Confirma o email recebido',"Invitation tells participants to confirm email"],
   [main,'join_preregistered_worship',"Confirmed preregistered users automatically join worship"],
   [team,'totalWithPending',"Group counts include preregistered people"],
   [repertoire,'worship-music-search',"Song library provides a fast search"],
