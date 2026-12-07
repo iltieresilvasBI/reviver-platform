@@ -151,10 +151,10 @@ export async function updateWorshipSong(formData:FormData){
   const themes=csvThemes(String(formData.get("themes")??""));
   const service_types=csvThemes(String(formData.get("serviceTypes")??""));
   const notes=String(formData.get("notes")??"").trim()||null;
-  const {error}=await supabase.from("worship_songs").update({
+  const {data:updated,error}=await supabase.from("worship_songs").update({
     title,artist,composition_title,version_name,original_key,recommended_key,default_key,bpm,youtube_url,spotify_url,apple_music_url,deezer_url,chord_url,lyrics_url,themes,service_types,notes,updated_at:new Date().toISOString()
-  }).eq("id",id);
-  if(error) redirect("/worship/repertoire?message="+encodeURIComponent(error.message));
+  }).eq("id",id).select("id").maybeSingle();
+  if(error||!updated) redirect("/worship/repertoire?message="+encodeURIComponent(error?.message??"Música não alterada. Verifica as tuas permissões."));
   revalidatePath("/worship");
   revalidatePath("/worship/repertoire");
   redirect("/worship/repertoire?edit="+encodeURIComponent(id)+"&message="+encodeURIComponent("Alterações guardadas.")+"#song-"+encodeURIComponent(id));
@@ -194,8 +194,8 @@ export async function setWorshipSongVisibility(formData:FormData){
   const supabase=await createClient();
   const id=String(formData.get("songId")??"");
   const public_visible=String(formData.get("publicVisible")??"false")==="true";
-  const {error}=await supabase.from("worship_songs").update({public_visible,updated_at:new Date().toISOString()}).eq("id",id);
-  if(error) redirect("/worship/repertoire?message="+encodeURIComponent(error.message));
+  const {data:updated,error}=await supabase.from("worship_songs").update({public_visible,updated_at:new Date().toISOString()}).eq("id",id);
+  if(error) redirect("/worship/repertoire?message="+encodeURIComponent(error?.message??"Música não alterada. Verifica as tuas permissões."));
   revalidatePath("/worship/repertoire");
   revalidatePath("/repertorio-da-igreja");
   redirect("/worship/repertoire?edit="+encodeURIComponent(id)+"&message="+encodeURIComponent(public_visible?"Música tornada pública.":"Música retirada da área pública.")+"#song-"+encodeURIComponent(id));
@@ -205,10 +205,10 @@ export async function archiveWorshipSong(formData:FormData){
   const supabase=await createClient();
   const id=String(formData.get("songId")??"");
   const archived=String(formData.get("archived")??"true")==="true";
-  const {error}=await supabase.from("worship_songs").update({
+  const {data:updated,error}=await supabase.from("worship_songs").update({
     active:!archived,archived_at:archived?new Date().toISOString():null,updated_at:new Date().toISOString()
-  }).eq("id",id);
-  if(error) redirect("/worship/repertoire?message="+encodeURIComponent(error.message));
+  }).eq("id",id).select("id").maybeSingle();
+  if(error||!updated) redirect("/worship/repertoire?message="+encodeURIComponent(error?.message??"Música não alterada. Verifica as tuas permissões."));
   revalidatePath("/worship/repertoire");
   revalidatePath("/repertorio-da-igreja");
   redirect("/worship/repertoire?message="+encodeURIComponent(archived?"Música arquivada.":"Música restaurada.")+"#song-catalog");
@@ -559,11 +559,11 @@ export async function updateWorshipRotationAssignment(formData:FormData){
   if(!["A","B","C","D"].includes(groupCode)){
     redirect("/worship/rotacao?message="+encodeURIComponent("Grupo inválido."));
   }
-  const {error}=await supabase
+  const {data:updated,error}=await supabase
     .from("worship_rotation_assignments")
     .update({group_code:groupCode,notes})
-    .eq("id",assignmentId);
-  if(error) redirect("/worship/rotacao?message="+encodeURIComponent(error.message));
+    .eq("id",assignmentId).select("id").maybeSingle();
+  if(error||!updated) redirect("/worship/rotacao?message="+encodeURIComponent(error?.message??"Não foi possível atualizar a rotação."));
   revalidatePath("/worship/rotacao");
   redirect("/worship/rotacao?message="+encodeURIComponent("Grupo da rotação atualizado."));
 }
