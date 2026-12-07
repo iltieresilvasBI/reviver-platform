@@ -28,6 +28,7 @@ export default async function UsersAdmin({searchParams}:{searchParams:Promise<{m
   }
 
   const adminCount=allUsers.filter((u:any)=>u.global_role==="admin").length;
+  const canGrantGeneralAdmin=ctx.userId==="37f2f074-89d1-4bac-a7c1-3ec0c71757d0";
   const verifiedCount=allUsers.filter((u:any)=>Boolean(u.email_verified_at)).length;
   const mediaCount=new Set((appRoles??[]).map((r:any)=>r.user_id)).size;
 
@@ -39,12 +40,12 @@ export default async function UsersAdmin({searchParams}:{searchParams:Promise<{m
     <section className="hero-card">
       <p className="eyebrow">ACESSOS E PERMISSÕES</p>
       <h2>Gerir contas sem copiar emails entre ecrãs.</h2>
-      <p>Promove ou rebaixa Admins, atribui papéis de mídia e controla a verificação interna diretamente no diretório.</p>
+      <p>O acesso de Administrador Geral é atribuído exclusivamente pelo titular principal. Os restantes acessos e verificações são geridos no diretório.</p>
     </section>
 
     <div className="grid grid-4" style={{marginTop:18}}>
       <article className="card metric"><span>Contas</span><strong>{allUsers.length}</strong></article>
-      <article className="card metric"><span>Admins</span><strong>{adminCount}</strong></article>
+      <article className="card metric"><span>Administradores Gerais</span><strong>{adminCount}</strong></article>
       <article className="card metric"><span>Verificados</span><strong>{verifiedCount}</strong></article>
       <article className="card metric"><span>Com papel de mídia</span><strong>{mediaCount}</strong></article>
     </div>
@@ -70,19 +71,20 @@ export default async function UsersAdmin({searchParams}:{searchParams:Promise<{m
             </div>
             <div className="button-row">
               <span className={u.email_verified_at?"pill ok":"pill gold"}>{u.email_verified_at?"verificado":"pendente"}</span>
-              <span className={u.global_role==="admin"?"pill gold":"pill"}>{u.global_role}</span>
+              <span className={u.global_role==="admin"?"pill gold":"pill"}>{u.global_role==="admin"?"Administrador Geral":"Integrante"}</span>
               {mediaRole&&<span className="pill">{mediaRole==="media_leader"?"líder de mídia":"editor de mídia"}</span>}
             </div>
           </div>
         </summary>
 
         <div className="grid grid-3" style={{marginTop:18}}>
-          <form action={setGlobalRole} className="form-grid">
+          {canGrantGeneralAdmin?<form action={setGlobalRole} className="form-grid">
             <input type="hidden" name="email" value={u.email}/>
             <p className="eyebrow">PAPEL GLOBAL</p>
-            <div className="field"><label>Administração</label><select name="role" defaultValue={u.global_role}><option value="user">Utilizador</option><option value="admin">Admin</option></select></div>
-            <button className="button primary">Guardar papel global</button>
-          </form>
+            <div className="field"><label>Administração Geral</label><select name="role" defaultValue={u.global_role}><option value="user">Integrante</option><option value="admin">Administrador Geral</option></select></div>
+            <button className="button primary">Guardar acesso geral</button>
+            <span className="muted small">Atribui esta função apenas a uma pessoa autorizada, como o pastor. Inclui acesso a todo o portal.</span>
+          </form>:<div className="card"><p className="eyebrow">ADMINISTRAÇÃO GERAL</p><p className="muted small">Apenas o titular principal pode conceder ou retirar este acesso.</p></div>}
 
           <form action={grantMediaRoleAdmin} className="form-grid">
             <input type="hidden" name="email" value={u.email}/>
