@@ -4,11 +4,10 @@ import {SubmitButton} from "@/components/submit-button";
 import {getAccessContext} from "@/lib/auth";
 import {getWhatsAppConfigStatus} from "@/lib/whatsapp";
 import {formatWorshipDateTime,worshipDateKey,worshipResponseStatus} from "@/lib/worship-schedule";
-import {createScheduleAndContinue} from "./actions";
+import {createScheduleAndContinue,fillScheduleGroup,removePendingParticipant} from "./actions";
 import {WorshipGroupSelection} from "./group-selection";
 import {
   assignWorshipMember,
-  autoAssignWorshipGroup,
   removeWorshipAssignment,
   removeSongFromWorshipSchedule,
   updateWorshipPublication
@@ -31,6 +30,11 @@ const roles=[
 
 function roleLabel(value:string|null|undefined){
   return roles.find(([id])=>id===value)?.[1]??value??"Função";
+}
+
+function selectVocalRole(roles:string[]){
+  if(roles.includes("cantor_principal")) return "cantor_principal";
+  return roles.includes("backing_vocal")?"backing_vocal":null;
 }
 
 function tabHref(schedule:string|undefined,step:string){
@@ -57,13 +61,13 @@ export default async function NewWorshipSchedulePage({
     </AppShell>;
   }
 
-  // Group preview is read-only and includes pre-registrations to explain pending activation.
-  const [{data:allProfiles},{data:allDirectory},{data:fixedGroups},{data:fixedMembers},{data:preRegistered}]=await Promise.all([
+  const [{data:allProfiles},{data:allDirectory},{data:fixedGroups},{data:fixedMembers},{data:preRegistered},{data:pendingInstrumentalists}]=await Promise.all([
     ctx.supabase.from("worship_member_profiles").select("membership_id,group_code,roles,active").eq("active",true),
     ctx.supabase.rpc("worship_member_directory"),
     ctx.supabase.from("worship_instrument_groups").select("id,name").eq("active",true).order("name"),
     ctx.supabase.from("worship_instrument_group_members").select("group_id,membership_id,instrument"),
-    ctx.supabase.from("ministry_person_assignments").select("group_code,roles,active,ministry_people!inner(id,full_name,linked_user_id)").eq("network_id",network?.id??"00000000-0000-0000-0000-000000000000").eq("active",true)
+    ctx.supabase.from("ministry_person_assignments").select("group_code,roles,active,ministry_people!inner(id,full_name,linked_user_id,active)").eq("network_id",network?.id??"00000000-0000-0000-0000-000000000000").eq("active",true).eq("ministry_people.active",true),
+    ctx.supabase.from("worship_instrument_group_people").select("group_id,person_id,instrument,ministry_people!inner(full_name,linked_user_id,active)").eq("ministry_people.active",true).is("ministry_people.linked_user_id",null)
   ]);
   const previewPerson=new Map((allDirectory??[]).map((person:any)=>[person.membership_id,person]));
   const vocalPreview:Record<string,{id:string;name:string;role:string;ready:boolean}[]>={A:[],B:[],C:[],D:[]};
@@ -71,22 +75,28 @@ export default async function NewWorshipSchedulePage({
     if(!p.group_code||!vocalPreview[p.group_code]) continue;
     const m=previewPerson.get(p.membership_id) as any;
     if(m?.status!=="active") continue;
-    const role=(p.roles??[]).find((r:string)=>r==="cantor_principal"||r==="backing_vocal");
+    const role=selectVocalRole(p.roles??[]);
     if(role) vocalPreview[p.group_code].push({id:p.membership_id,name:m.display_name||m.email||"Integrante",role:roleLabel(role),ready:true});
   }
   for(const entry of preRegistered??[]){
     if(!entry.group_code||!vocalPreview[entry.group_code]) continue;
     const person=Array.isArray(entry.ministry_people)?entry.ministry_people[0]:entry.ministry_people;
     if(!person||person.linked_user_id) continue;
-    const role=(entry.roles??[]).find((r:string)=>r==="cantor_principal"||r==="backing_vocal");
+    const role=selectVocalRole(entry.roles??[]);
     if(role) vocalPreview[entry.group_code].push({id:person.id,name:person.full_name||"Integrante",role:roleLabel(role),ready:false});
   }
   const instrumentPreview=(fixedGroups??[]).map(g=>({
     id:g.id,name:g.name,
-    people:(fixedMembers??[]).filter(m=>m.group_id===g.id).map(m=>{
-      const person=previewPerson.get(m.membership_id) as any;
-      return {id:m.membership_id,name:person?.display_name||person?.email||"Integrante",role:roleLabel(m.instrument),ready:person?.status==="active"};
-    })
+    people:[
+      ...(fixedMembers??[]).filter(m=>m.group_id===g.id).map(m=>{
+        const person=previewPerson.get(m.membership_id) as any;
+        return {id:m.membership_id,name:person?.display_name||person?.email||"Integrante",role:roleLabel(m.instrument),ready:person?.status==="active"};
+      }),
+      ...(pendingInstrumentalists??[]).filter(m=>m.group_id===g.id).map(m=>{
+        const person=Array.isArray(m.ministry_people)?m.ministry_people[0]:m.ministry_people;
+        return {id:m.person_id,name:person?.full_name||"Integrante",role:roleLabel(m.instrument),ready:false};
+      })
+    ]
   }));
 
   const scheduleId=qs.schedule??"";
@@ -109,7 +119,12 @@ export default async function NewWorshipSchedulePage({
     ctx.supabase.from("worship_band_templates").select("id,name,service_types").eq("active",true).order("name")
   ]):[{data:[]},{data:[]},{data:[]},{data:[]},{data:[]},{data:[]},{data:[]}];
 
+  const {data:pendingParticipants,error:pendingError}=schedule
+    ?await ctx.supabase.from("worship_schedule_pending_people")
+      .select("person_id,role,ministry_people!inner(full_name)").eq("schedule_id",schedule.id).order("created_at")
+    :{data:[],error:null};
   const participants = assignments ?? [];
+  const planned = pendingParticipants ?? [];
   const participantStep = schedule && step === "participants" && participants.length > 0;
   const emptyList = { data: [], error: null };
   const date = participantStep ? worshipDateKey(schedule.starts_at) : "";
@@ -155,7 +170,12 @@ export default async function NewWorshipSchedulePage({
     };
   }).sort((a:any,b:any)=>b.score-a.score||a.usageCount-b.usageCount||a.title.localeCompare(b.title,"pt-PT"));
 
-  const participantCount=(assignments??[]).length;
+  const availablePreRegistrations=(preRegistered??[]).flatMap(entry=>{
+    const person=relationOne(entry.ministry_people);
+    return person&&!person.linked_user_id?[person]:[];
+  }).sort((a,b)=>a.full_name.localeCompare(b.full_name,"pt-PT"));
+  const participantCount=participants.length+planned.length;
+  const eligibleTemplates=(bandTemplates??[]).filter((t:any)=>!t.service_types?.length||t.service_types.includes(schedule?.service_type));
   const songCount=(scheduleSongs??[]).length;
 
   const shareText=schedule?[
@@ -222,33 +242,70 @@ export default async function NewWorshipSchedulePage({
         <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
           <div><p className="eyebrow">PARTICIPANTES</p><h2>{participantCount} pessoa{participantCount===1?"":"s"} na escala</h2></div>
           <div className="button-row">
-            <form action={autoAssignWorshipGroup}><input type="hidden" name="scheduleId" value={schedule.id}/><SubmitButton className="button primary" disabled={!schedule.group_code} pendingText="A preencher vocais…">Repor vocais · Grupo {schedule.group_code??"—"}</SubmitButton></form>
+            <form action={fillScheduleGroup}><input type="hidden" name="scheduleId" value={schedule.id}/><SubmitButton className="button primary" disabled={!schedule.group_code} pendingText="A preencher vocais…">Repor vocais · Grupo {schedule.group_code??"—"}</SubmitButton></form>
           </div>
         </div>
 
-        <form action={autoFillBand} className="card form-grid">
-          <input type="hidden" name="scheduleId" value={schedule.id}/>
-          <p className="eyebrow">BANDA · ALTERNATIVA AUTOMÁTICA</p>
-          <div className="button-row"><Link className="button" href="/worship/instrument-groups">Gerir grupos instrumentais</Link></div>
-          <p className="muted small">Usa esta opção apenas se não pretendes usar um grupo instrumental fixo. A seleção automática escolhe por função e disponibilidade.</p>
-          <div className="grid grid-2">
-            <div className="field"><label>Combinação de instrumentistas</label><select name="templateId" required defaultValue=""><option value="" disabled>Selecionar combinação</option>{(bandTemplates??[]).filter((t:any)=>!t.service_types?.length||t.service_types.includes(schedule.service_type)).map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
-            <div className="field"><label>Rotatividade</label><div className="notice">Escolhe automaticamente instrumentistas disponíveis com menor carga recente.</div></div>
+        <section className="card form-grid" aria-label="Instrumentistas da escala">
+          <div className="list-row" style={{padding:0,border:0}}>
+            <h3>Instrumentistas</h3>
+            <Link className="button" href="/worship/instrument-groups">Gerir grupos instrumentais</Link>
           </div>
-          <div className="button-row"><SubmitButton className="button primary" pendingText="A preencher banda…">Preencher banda automaticamente</SubmitButton><Link className="button" href={"/worship/band-rotation?schedule="+schedule.id}>Gerir combinações</Link></div>
-        </form>
+          {instrumentPreview.length>0&&<form action={fillScheduleGroup} className="form-grid">
+            <input type="hidden" name="scheduleId" value={schedule.id}/>
+            <div className="field">
+              <label htmlFor="fixed-band">Grupo instrumental fixo</label>
+              <select id="fixed-band" name="instrumentalGroupId" defaultValue={schedule.instrumental_group_id??""} required>
+                <option value="">Selecionar grupo</option>
+                {instrumentPreview.map(group=><option key={group.id} value={group.id}>{group.name} · {group.people.length} funções</option>)}
+              </select>
+            </div>
+            <SubmitButton className="button primary" pendingText="A preencher banda…">Adicionar grupo à escala</SubmitButton>
+          </form>}
+          <details>
+            <summary>Distribuir instrumentos por rotatividade</summary>
+            {eligibleTemplates.length===0
+              ?<p className="muted small">Ainda não existe uma combinação para este tipo de culto.</p>
+              :<form action={autoFillBand} className="form-grid">
+                <input type="hidden" name="scheduleId" value={schedule.id}/>
+                <input type="hidden" name="returnToParticipants" value="true"/>
+                <div className="field">
+                  <label htmlFor="band-template">Combinação de instrumentistas</label>
+                  <select id="band-template" name="templateId" required defaultValue=""><option value="" disabled>Selecionar combinação</option>{eligibleTemplates.map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}</select>
+                </div>
+                <SubmitButton className="button" pendingText="A preencher banda…">Preencher banda automaticamente</SubmitButton>
+              </form>}
+            <Link className="button" href={"/worship/band-rotation?schedule="+schedule.id}>Gerir combinações</Link>
+          </details>
+        </section>
 
         <form action={assignWorshipMember} className="card form-grid">
           <input type="hidden" name="scheduleId" value={schedule.id}/>
           <div className="grid grid-2">
-            <div className="field"><label>Adicionar participante</label><select name="membershipId" required><option value="">Selecionar</option>{(directory??[]).filter((m:any)=>m.status==="active").map((m:any)=><option value={m.membership_id} key={m.membership_id}>{m.display_name||m.email} · G{(profileByMembership.get(m.membership_id) as any)?.group_code??"—"}</option>)}</select></div>
+            <div className="field"><label>Adicionar participante</label><select name="membershipId" required><option value="">Selecionar</option>{(directory??[]).filter((m:any)=>m.status==="active").map((m:any)=><option value={m.membership_id} key={m.membership_id}>{m.display_name||m.email} · G{(profileByMembership.get(m.membership_id) as any)?.group_code??"—"}</option>)}{availablePreRegistrations.map(person=><option value={"person:"+person.id} key={person.id}>{person.full_name} · conta por ativar</option>)}</select></div>
             <div className="field"><label>Função</label><select name="role"><option value="">Selecionar</option>{roles.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></div>
           </div>
           <SubmitButton className="button" pendingText="A adicionar…">+ Adicionar</SubmitButton>
         </form>
-        {(responseError||availabilityError)&&<p className="notice warn" role="status">Não foi possível carregar todos os estados de presença e disponibilidade.</p>}
+        {(responseError||availabilityError||pendingError)&&<p className="notice warn" role="status">Não foi possível carregar todos os estados de presença e disponibilidade.</p>}
         <div className="list">
           {participantCount===0&&<div className="empty">Ainda não existem participantes nesta escala.</div>}
+          {planned.map(assignment=>{
+            const person=relationOne(assignment.ministry_people);
+            return <div className="list-row" key={assignment.person_id+"-"+assignment.role}>
+              <div>
+                <strong>{person?.full_name??"Integrante"}</strong>
+                <div className="muted small">{roleLabel(assignment.role)}</div>
+                <span className="pill gold">Conta por ativar</span>
+              </div>
+              <form action={removePendingParticipant}>
+                <input type="hidden" name="scheduleId" value={schedule.id}/>
+                <input type="hidden" name="personId" value={assignment.person_id}/>
+                <input type="hidden" name="role" value={assignment.role}/>
+                <SubmitButton className="button" pendingText="A remover…">Remover</SubmitButton>
+              </form>
+            </div>;
+          })}
           {participants.map(assignment=>{
             const person = personByMembership.get(assignment.membership_id) as any;
             const status = worshipResponseStatus(responseByAssignment.get(assignment.id));
@@ -318,7 +375,7 @@ export default async function NewWorshipSchedulePage({
           <div className="button-row">
             {schedule.publication_state==="draft"&&<form action={updateWorshipPublication}><input type="hidden" name="scheduleId" value={schedule.id}/><input type="hidden" name="publicationAction" value="approve"/><SubmitButton className="button" pendingText="A aprovar…">Aprovar escala</SubmitButton></form>}
             {schedule.publication_state!=="published"&&<form action={updateWorshipPublication}><input type="hidden" name="scheduleId" value={schedule.id}/><input type="hidden" name="publicationAction" value="publish"/><SubmitButton className="button primary" disabled={participantCount===0||songCount===0} pendingText="A publicar…">Publicar escala</SubmitButton></form>}
-            {schedule.publication_state==="published"&&<form action={sendScheduleWhatsApp}><input type="hidden" name="scheduleId" value={schedule.id}/><SubmitButton className="button primary" pendingText="A enviar pela Meta…" disabled={!whatsappIntegration.configured||participantCount===0}>Enviar WhatsApp pela Meta</SubmitButton></form>}
+            {schedule.publication_state==="published"&&<form action={sendScheduleWhatsApp}><input type="hidden" name="scheduleId" value={schedule.id}/><SubmitButton className="button primary" pendingText="A enviar pela Meta…" disabled={!whatsappIntegration.configured||participants.length===0}>Enviar WhatsApp pela Meta</SubmitButton></form>}
             <Link className="button" href={"/worship/share?schedule="+schedule.id}>Comunicação e estados</Link>
             {schedule.publication_state==="published"&&<a className="button" href={"https://wa.me/?text="+encodeURIComponent(shareText)} target="_blank" rel="noreferrer">Partilhar no grupo</a>}
           </div>

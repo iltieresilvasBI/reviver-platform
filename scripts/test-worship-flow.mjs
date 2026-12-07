@@ -23,6 +23,7 @@ const backupPicker=read("app/worship/team/backup-picker.tsx");
 const shell=read("components/app-shell.tsx");
 const subs=read("app/worship/substitutions/page.tsx");
 const wizard=read("app/worship/schedules/new/page.tsx");
+const wizardActions=read("app/worship/schedules/new/actions.ts");
 const share=read("app/worship/share/page.tsx");
 const actions=read("app/worship/actions.ts");
 const substitutionActions=read("app/worship/substitutions/actions.ts");
@@ -101,7 +102,10 @@ const contracts=[
   [subs,'action={requestAutomaticSubstitution}',"Replacement request form is bound"],
   [subs,'action={respondAutomaticSubstitution}',"Backup accept/refuse forms bound"],
   [wizard,'action={createScheduleAndContinue}',"Create schedule action exists"],
-  [wizard,'action={autoAssignWorshipGroup}',"Assign vocal group action exists"],
+  [wizard,'action={fillScheduleGroup}',"Assign vocal and fixed instrument groups"],
+  [wizard,'participants.length+planned.length',"Participant count includes pre-registered people"],
+  [wizardActions,'redirect(participantsHref(scheduleId, error ? error.message : rosterFeedback(added ?? 0)))',"Restoring a group returns to the same manager schedule"],
+  [main,'!memberView&&scheduleIds.length',"Pre-registered participant information is loaded only in manager view"],
   [wizard,'action={autoFillBand}',"Fill band action exists"],
   [wizard,'action={assignWorshipMember}',"Add participant action exists"],
   [wizard,'action={updateWorshipPublication}',"Publication action exists"],

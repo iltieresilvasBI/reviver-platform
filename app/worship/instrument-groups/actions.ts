@@ -28,6 +28,15 @@ export async function addInstrumentGroupMember(form:FormData){
  const membershipId=String(form.get("membershipId")??"");
  const instrument=String(form.get("instrument")??"");
  if(!instruments.includes(instrument)) back("Instrumento inválido.");
+ if(membershipId.startsWith("person:")){
+  const {error}=await supabase.rpc("add_worship_pending_instrumentalist",{
+   p_group_id:groupId,p_person_id:membershipId.slice(7),p_instrument:instrument
+  });
+  if(error) back("Não foi possível adicionar: "+error.message);
+  revalidatePath("/worship/instrument-groups");
+  revalidatePath("/worship/schedules/new");
+  back("Instrumentista adicionado ao grupo.");
+ }
  const [{data:group},{data:membership},{data:profile}]=await Promise.all([
   supabase.from("worship_instrument_groups").select("id").eq("id",groupId).eq("active",true).maybeSingle(),
   supabase.from("network_memberships").select("id,status,network_id").eq("id",membershipId).maybeSingle(),
@@ -47,7 +56,9 @@ export async function removeInstrumentGroupMember(form:FormData){
  const membershipId=String(form.get("membershipId")??"");
  const instrument=String(form.get("instrument")??"");
  if(!instruments.includes(instrument)) back("Instrumento inválido.");
- const {error}=await supabase.from("worship_instrument_group_members").delete().eq("group_id",groupId).eq("membership_id",membershipId).eq("instrument",instrument);
+ const {error}=membershipId.startsWith("person:")
+  ?await supabase.from("worship_instrument_group_people").delete().eq("group_id",groupId).eq("person_id",membershipId.slice(7)).eq("instrument",instrument)
+  :await supabase.from("worship_instrument_group_members").delete().eq("group_id",groupId).eq("membership_id",membershipId).eq("instrument",instrument);
  if(error) back("Não foi possível retirar: "+error.message);
  revalidatePath("/worship/instrument-groups");
  revalidatePath("/worship/schedules/new");

@@ -31,16 +31,17 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
   const {data:schedules}=await ctx.supabase.from("worship_schedules").select("id,title,starts_at,call_time,group_code,location,status,publication_state").gte("starts_at",new Date().toISOString()).neq("status","cancelled").order("starts_at").limit(20);
   const selectedId=qs.schedule||(schedules??[])[0]?.id;
   const selected=(schedules??[]).find((s:any)=>s.id===selectedId);
-  let assignments:any[]=[];let setlist:any[]=[];let rehearsal:any=null;let directory:any[]=[];let profiles:any[]=[];
+  let assignments:any[]=[];let setlist:any[]=[];let rehearsal:any=null;let directory:any[]=[];let profiles:any[]=[];let pending:any[]=[];
   if(canLead&&selected){
-    const [a,b,c,d,e]=await Promise.all([
+    const [a,b,c,d,e,f]=await Promise.all([
       ctx.supabase.from("worship_schedule_members").select("id,membership_id,role").eq("schedule_id",selected.id),
       ctx.supabase.from("worship_schedule_songs").select("song_id,position,key_override,worship_songs(title,default_key,recommended_key)").eq("schedule_id",selected.id).order("position"),
       ctx.supabase.from("worship_rehearsals").select("starts_at,location").eq("schedule_id",selected.id).maybeSingle(),
       ctx.supabase.rpc("worship_member_directory"),
       ctx.supabase.from("worship_member_profiles").select("membership_id,communication_opt_in,communication_preference"),
+      ctx.supabase.from("worship_schedule_pending_people").select("person_id,role,ministry_people!inner(full_name)").eq("schedule_id",selected.id),
     ]);
-    assignments=a.data??[];setlist=b.data??[];rehearsal=c.data;directory=d.data??[];profiles=e.data??[];
+    assignments=a.data??[];setlist=b.data??[];rehearsal=c.data;directory=d.data??[];profiles=e.data??[];pending=f.data??[];
   }
   const { data: responses, error: responseError } = selected?.publication_state==="published"&&assignments.length
     ? await ctx.supabase.from("worship_assignment_responses").select("assignment_id,response_status")
@@ -75,7 +76,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
     return {assignment:a,person,pref,phone,whatsappAllowed,emailAllowed,eligible,channelStatus};
   });
   const eligibleCount=communicationRows.filter((row:any)=>row.eligible).length;
-  const blockedCount=communicationRows.length-eligibleCount;
+  const blockedCount=communicationRows.length+pending.length-eligibleCount;
   const whatsappCount=communicationRows.filter((row:any)=>row.whatsappAllowed).length;
   const emailCount=communicationRows.filter((row:any)=>row.emailAllowed).length;
   const whatsappIntegration=getWhatsAppConfigStatus();
@@ -99,7 +100,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
     "Escala Reviver — "+selected.title,
     "Data: "+formatWorshipDateTime(selected.starts_at),
     selected.group_code?"Grupo vocal: "+selected.group_code:"",
-    assignments.length?"Participantes: "+assignments.length:"",
+    assignments.length+pending.length?"Participantes: "+(assignments.length+pending.length):"",
     setlist.length?"Repertório: "+setlist.map((x:any)=>((x.worship_songs as any)?.title??"Música")).join(", "):"",
     "Portal: "+portalUrl
   ].filter(Boolean).join("\n"):"";
@@ -124,7 +125,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
       <form method="get" className="card form-grid"><div className="field"><label>Culto</label><select name="schedule" defaultValue={selectedId}>{(schedules??[]).map((s:any)=><option key={s.id} value={s.id}>{s.title} · {formatWorshipDateTime(s.starts_at)}</option>)}</select></div><div className="button-row"><button className="button">Carregar escala</button>{selected&&<a className="button" href={"/api/worship/schedule-card/"+selected.id} target="_blank" rel="noreferrer">Abrir imagem da escala</a>}{selected&&<a className="button" href={"/api/worship/schedule-card/"+selected.id+"?download=1"}>Baixar card</a>}{selected&&<Link className="button" href={"/worship/run-sheet/"+selected.id}>Abrir roteiro</Link>}</div></form>
       {selected&&<>
         <div className="grid grid-4" style={{marginTop:16}}>
-          <article className="card metric"><span>Escalados</span><strong>{communicationRows.length}</strong></article>
+          <article className="card metric"><span>Escalados</span><strong>{communicationRows.length+pending.length}</strong></article>
           <article className="card metric"><span>Elegíveis</span><strong>{eligibleCount}</strong></article>
           <article className="card metric"><span>WhatsApp</span><strong>{whatsappCount}</strong></article>
           <article className="card metric"><span>Bloqueados</span><strong>{blockedCount}</strong></article>
@@ -155,7 +156,15 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
           {!officialPublished&&<p className="muted small" style={{marginTop:10}}>O envio oficial só fica disponível depois de Publicar a escala.</p>}
         </article>
         {officialPublished&&responseError&&<p className="notice warn" role="status">As respostas de presença estão temporariamente indisponíveis.</p>}
-        <div className="list" style={{marginTop:16}}>{communicationRows.length===0?<div className="empty">Nenhum participante escalado.</div>:communicationRows.map((row:any)=>{ const a=row.assignment;
+        <div className="list" style={{marginTop:16}}>
+          {pending.map(entry=>{
+            const person=Array.isArray(entry.ministry_people)?entry.ministry_people[0]:entry.ministry_people;
+            return <article className="card list-row" key={entry.person_id+"-"+entry.role}>
+              <div><h3>{person?.full_name??"Integrante"}</h3><p className="muted">{roleLabel(entry.role)}</p></div>
+              <span className="pill gold">Conta por ativar</span>
+            </article>;
+          })}
+          {communicationRows.length+pending.length===0?<div className="empty">Nenhum participante escalado.</div>:communicationRows.map((row:any)=>{ const a=row.assignment;
         const {person,phone,whatsappAllowed,emailAllowed,eligible,channelStatus}=row;
         const apiMessage=latestApiByMembership.get(a.membership_id) as any;
         const presence = worshipResponseStatus(responseByAssignment.get(a.id));

@@ -221,11 +221,17 @@ export async function updateWorshipPublication(formData:FormData){
   if(!["draft","approve","publish"].includes(action)) redirect("/worship?message="+encodeURIComponent("Ação de publicação inválida."));
   if(!scheduleId) redirect("/worship?message="+encodeURIComponent("Escala inválida."));
   if(action==="publish"){
-    const [{count:participantCount,error:participantError},{count:songCount,error:songError}]=await Promise.all([
+    const [
+      {count:linkedCount,error:participantError},
+      {count:plannedCount,error:plannedError},
+      {count:songCount,error:songError}
+    ]=await Promise.all([
       supabase.from("worship_schedule_members").select("id",{count:"exact",head:true}).eq("schedule_id",scheduleId),
+      supabase.from("worship_schedule_pending_people").select("person_id",{count:"exact",head:true}).eq("schedule_id",scheduleId),
       supabase.from("worship_schedule_songs").select("id",{count:"exact",head:true}).eq("schedule_id",scheduleId)
     ]);
-    if(participantError||songError) redirect("/worship?message="+encodeURIComponent("Não foi possível verificar a equipa e o repertório."));
+    if(participantError||plannedError||songError) redirect("/worship?message="+encodeURIComponent("Não foi possível verificar a equipa e o repertório."));
+    const participantCount=(linkedCount??0)+(plannedCount??0);
     if(!participantCount||!songCount) redirect("/worship?message="+encodeURIComponent("A escala precisa de pelo menos um participante e uma música antes da publicação."));
   }
   const now=new Date().toISOString();
@@ -382,14 +388,22 @@ export async function updateWorshipScheduleStatus(formData:FormData){
 }
 
 export async function assignWorshipMember(formData:FormData){
-  const supabase=await createClient();
+  const ctx=await getAccessContext();
+  if(!ctx.isAdmin&&!ctx.isWorshipLeader) redirect("/worship");
   const schedule_id=String(formData.get("scheduleId")??"");
   const membership_id=String(formData.get("membershipId")??"");
   const role=String(formData.get("role")??"").trim()||null;
   const notes=String(formData.get("notes")??"").trim()||null;
-  const {error}=await supabase.from("worship_schedule_members").insert({schedule_id,membership_id,role,notes});
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  const participantsUrl="/worship/schedules/new?"+new URLSearchParams({schedule:schedule_id,step:"participants"}).toString();
+  const result=membership_id.startsWith("person:")
+    ?await ctx.supabase.rpc("add_worship_pending_participant",{
+      p_schedule_id:schedule_id,p_person_id:membership_id.slice(7),p_role:role,
+    })
+    :await ctx.supabase.from("worship_schedule_members").insert({schedule_id,membership_id,role,notes});
+  if(result.error) redirect(participantsUrl+"&message="+encodeURIComponent(result.error.message));
   revalidatePath("/worship");
+  revalidatePath("/worship/schedules/new");
+  if(result.data===false) redirect(participantsUrl+"&message="+encodeURIComponent("A pessoa já está escalada nesta função."));
 }
 
 export async function removeWorshipAssignment(formData:FormData){
@@ -606,72 +620,6 @@ export async function deleteWorshipUnavailability(formData:FormData){
   const {error}=await supabase.from("worship_member_unavailability").delete().eq("id",id);
   if(error) redirect("/worship?view=mine&message="+encodeURIComponent(error.message));
   revalidatePath("/worship");
-}
-
-
-export async function autoAssignWorshipGroup(formData:FormData){
-  const supabase=await createClient();
-  const scheduleId=String(formData.get("scheduleId")??"");
-  if(!scheduleId) redirect("/worship?view=mine&message="+encodeURIComponent("Escala inválida."));
-
-  const {data:schedule,error:scheduleError}=await supabase
-    .from("worship_schedules")
-    .select("id,group_code,starts_at")
-    .eq("id",scheduleId)
-    .maybeSingle();
-  if(scheduleError||!schedule) redirect("/worship?view=mine&message="+encodeURIComponent(scheduleError?.message??"Escala não encontrada."));
-  if(!schedule.group_code) redirect("/worship?view=mine&message="+encodeURIComponent("Define o grupo da escala antes de preencher a equipa."));
-
-  const dateParts=new Intl.DateTimeFormat("en-GB",{
-    timeZone:"Europe/Lisbon",year:"numeric",month:"2-digit",day:"2-digit"
-  }).formatToParts(new Date(schedule.starts_at));
-  const datePart=(type:string)=>dateParts.find(p=>p.type===type)?.value??"";
-  const serviceDate=`${datePart("year")}-${datePart("month")}-${datePart("day")}`;
-
-  const {data:profiles,error:profileError}=await supabase
-    .from("worship_member_profiles")
-    .select("membership_id,roles")
-    .eq("group_code",schedule.group_code)
-    .eq("active",true);
-  if(profileError) redirect("/worship?view=mine&message="+encodeURIComponent(profileError.message));
-
-  const membershipIds=(profiles??[]).map((p:any)=>p.membership_id);
-  if(!membershipIds.length){
-    redirect("/worship?view=mine&message="+encodeURIComponent("Nenhum membro ativo configurado no Grupo "+schedule.group_code+"."));
-  }
-
-  const [{data:memberships,error:membershipError},{data:unavailable,error:unavailableError},{data:existing,error:existingError}]=await Promise.all([
-    supabase.from("network_memberships").select("id,status").in("id",membershipIds),
-    supabase.from("worship_member_unavailability").select("membership_id,starts_on,ends_on").in("membership_id",membershipIds).lte("starts_on",serviceDate).gte("ends_on",serviceDate),
-    supabase.from("worship_schedule_members").select("membership_id,role").eq("schedule_id",scheduleId)
-  ]);
-  if(membershipError||unavailableError||existingError){
-    redirect("/worship?view=mine&message="+encodeURIComponent(membershipError?.message??unavailableError?.message??existingError?.message??"Erro ao validar equipa."));
-  }
-
-  const activeIds=new Set((memberships??[]).filter((m:any)=>m.status==="active").map((m:any)=>m.id));
-  const unavailableIds=new Set((unavailable??[]).map((u:any)=>u.membership_id));
-  const existingKeys=new Set((existing??[]).map((e:any)=>e.membership_id+"|"+(e.role??"")));
-
-  const rows=(profiles??[]).flatMap((p:any)=>{
-    if(!activeIds.has(p.membership_id)||unavailableIds.has(p.membership_id)) return [];
-    const primaryRole=(p.roles??[])[0]??null;
-    const key=p.membership_id+"|"+(primaryRole??"");
-    if(existingKeys.has(key)) return [];
-    return [{schedule_id:scheduleId,membership_id:p.membership_id,role:primaryRole}];
-  });
-
-  if(rows.length){
-    const {error}=await supabase.from("worship_schedule_members").insert(rows);
-    if(error) redirect("/worship?view=mine&message="+encodeURIComponent(error.message));
-  }
-
-  const skippedUnavailable=unavailableIds.size;
-  revalidatePath("/worship");
-  redirect("/worship?view=mine&message="+encodeURIComponent(
-    rows.length+" membro"+(rows.length===1?"":"s")+" adicionado"+(rows.length===1?"":"s")+
-    (skippedUnavailable?" · "+skippedUnavailable+" membro"+(skippedUnavailable===1?"":"s")+" "+(skippedUnavailable===1?"indisponível":"indisponíveis")+" ignorado"+(skippedUnavailable===1?"":"s"):"")
-  ));
 }
 
 

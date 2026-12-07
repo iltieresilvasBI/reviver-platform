@@ -2,7 +2,6 @@
 
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
-import {createClient} from "@/lib/supabase/server";
 import {getAccessContext} from "@/lib/auth";
 
 function csv(value:string){
@@ -54,54 +53,69 @@ export async function createScheduleAndContinue(formData:FormData){
     redirect("/worship/schedules/new?message="+encodeURIComponent(error?.message??"Não foi possível criar a escala."));
   }
 
-  // Populate only active members with compatible vocal/instrumental roles.
-  // Never send WhatsApp or add an inactive/unavailable person.
-  const allowedInstrumentRoles=["violao","guitarra","baixo","bateria","teclado"];
-  const proposed:{membership_id:string;role:string}[]=[];
-  if(groupCode){
-    const {data:profiles}=await supabase.from("worship_member_profiles")
-      .select("membership_id,roles").eq("group_code",groupCode).eq("active",true);
-    for(const p of profiles??[]){
-      const role=(p.roles??[]).find((r:string)=>["cantor_principal","backing_vocal"].includes(r));
-      if(role) proposed.push({membership_id:p.membership_id,role});
-    }
-  }
-  if(instrumentalGroupId){
-    const {data:group}=await supabase.from("worship_instrument_groups").select("id").eq("id",instrumentalGroupId).eq("active",true).maybeSingle();
-    if(group){
-      const {data:members}=await supabase.from("worship_instrument_group_members")
-        .select("membership_id,instrument").eq("group_id",group.id);
-      for(const m of members??[]){
-        if(allowedInstrumentRoles.includes(m.instrument)) proposed.push({membership_id:m.membership_id,role:m.instrument});
-      }
-    }
-  }
-  let added=0;
-  let missed=0;
-  if(proposed.length){
-    const ids=[...new Set(proposed.map(p=>p.membership_id))];
-    const day=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Lisbon",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(startsAt));
-    const [{data:memberships},{data:profiles},{data:unavailable}]=await Promise.all([
-      supabase.from("network_memberships").select("id,status").in("id",ids),
-      supabase.from("worship_member_profiles").select("membership_id,roles,active").in("membership_id",ids),
-      supabase.from("worship_member_unavailability").select("membership_id").in("membership_id",ids).lte("starts_on",day).gte("ends_on",day)
-    ]);
-    const active=new Set((memberships??[]).filter(m=>m.status==="active").map(m=>m.id));
-    const profile=new Map((profiles??[]).map(p=>[p.membership_id,p]));
-    const out=new Set((unavailable??[]).map(p=>p.membership_id));
-    const unique=new Set<string>();
-    const rows=proposed.flatMap(p=>{
-      const key=p.membership_id+"|"+p.role;
-      const member=profile.get(p.membership_id);
-      if(unique.has(key)||!active.has(p.membership_id)||out.has(p.membership_id)||!member?.active||!member?.roles?.includes(p.role)){missed++;return [];}
-      unique.add(key);return [{schedule_id:schedule.id,...p}];
+  let feedback = "";
+  if (groupCode || instrumentalGroupId) {
+    const { data: added, error: rosterError } = await supabase.rpc("plan_worship_schedule_groups", {
+      p_schedule_id: schedule.id,
+      p_include_vocals: Boolean(groupCode),
+      p_instrument_group_id: instrumentalGroupId,
     });
-    if(rows.length){
-      const {error:assignError}=await supabase.from("worship_schedule_members").insert(rows);
-      if(assignError) missed+=rows.length; else added=rows.length;
-    }
+    feedback = rosterError ? rosterError.message : rosterFeedback(added ?? 0);
   }
   revalidatePath("/worship");
-  const feedback=groupCode||instrumentalGroupId?"&message="+encodeURIComponent(added+" participantes adicionados automaticamente"+(missed?" · "+missed+" não adicionados (verifica a equipa e a disponibilidade)":"")):"";
-  redirect("/worship/schedules/new?schedule="+schedule.id+"&step=participants"+feedback);
+  redirect(participantsHref(schedule.id, feedback));
+}
+
+const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+function participantsHref(scheduleId: string, message: string) {
+  const params = new URLSearchParams({ schedule: scheduleId, step: "participants" });
+  if (message) params.set("message", message);
+  return "/worship/schedules/new?" + params.toString();
+}
+
+function rosterFeedback(added: number) {
+  if (!added) return "Nenhum participante novo. Confirma a composição e a disponibilidade do grupo.";
+  return added === 1 ? "1 participante adicionado." : added + " participantes adicionados.";
+}
+
+export async function fillScheduleGroup(formData: FormData) {
+  const ctx = await getAccessContext();
+  if (!ctx.isAdmin && !ctx.isWorshipLeader) redirect("/worship");
+
+  const scheduleId = String(formData.get("scheduleId") ?? "");
+  const instrumentalGroupId = String(formData.get("instrumentalGroupId") ?? "") || null;
+  if (!uuidPattern.test(scheduleId)) redirect("/worship?message=Escala+inválida.");
+  if (instrumentalGroupId && !uuidPattern.test(instrumentalGroupId)) {
+    redirect(participantsHref(scheduleId, "Grupo instrumental inválido."));
+  }
+
+  const { data: added, error } = await ctx.supabase.rpc("plan_worship_schedule_groups", {
+    p_schedule_id: scheduleId,
+    p_include_vocals: !instrumentalGroupId,
+    p_instrument_group_id: instrumentalGroupId,
+  });
+  revalidatePath("/worship");
+  revalidatePath("/worship/schedules/new");
+  redirect(participantsHref(scheduleId, error ? error.message : rosterFeedback(added ?? 0)));
+}
+
+export async function removePendingParticipant(formData: FormData) {
+  const ctx = await getAccessContext();
+  if (!ctx.isAdmin && !ctx.isWorshipLeader) redirect("/worship");
+  const scheduleId = String(formData.get("scheduleId") ?? "");
+  const personId = String(formData.get("personId") ?? "");
+  const role = String(formData.get("role") ?? "");
+  if (!uuidPattern.test(scheduleId)) redirect("/worship?message=Escala+inválida.");
+  if (!uuidPattern.test(personId) || !role) {
+    redirect(participantsHref(scheduleId, "Participante inválido."));
+  }
+
+  const { data: removed, error } = await ctx.supabase.from("worship_schedule_pending_people")
+    .delete().eq("schedule_id", scheduleId).eq("person_id", personId).eq("role", role)
+    .select("person_id").maybeSingle();
+  revalidatePath("/worship");
+  revalidatePath("/worship/schedules/new");
+  const feedback = removed ? "Participante removido." : "O registo já mudou. Revê os participantes.";
+  redirect(participantsHref(scheduleId, error?.message ?? feedback));
 }

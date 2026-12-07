@@ -82,7 +82,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
   const scheduleIds = upcomingSchedules.map(schedule => schedule.id);
   const emptyList = { data: [], error: null };
   const assignmentQuery = ctx.supabase.from("worship_schedule_members")
-    .select("id,schedule_id,role,worship_assignment_responses(response_status,note)");
+    .select("id,schedule_id,membership_id,role,worship_assignment_responses(response_status,note)");
   const [{ data: assignments, error: assignmentError }, { data: scheduleSongs, error: songError }] = scheduleIds.length
     ? await Promise.all([
       (memberView ? assignmentQuery.eq("membership_id", memberId) : assignmentQuery)
@@ -93,11 +93,20 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
     ])
     : [emptyList, emptyList];
 
+  const [{data:plannedParticipants,error:plannedError},{data:managerDirectory,error:directoryError}]=!memberView&&scheduleIds.length
+    ?await Promise.all([
+      ctx.supabase.from("worship_schedule_pending_people").select("schedule_id,person_id,ministry_people!inner(full_name)").in("schedule_id",scheduleIds),
+      ctx.supabase.rpc("worship_member_directory")
+    ])
+    :[emptyList,emptyList];
+  const linkedNames=new Map<string,string>((managerDirectory??[]).map((person:{membership_id:string;display_name?:string;email?:string})=>
+    [person.membership_id,person.display_name||person.email||"Integrante"]));
+
   const responseByAssignment = new Map((assignments ?? []).map(assignment => {
     const response = assignment.worship_assignment_responses;
     return [assignment.id, Array.isArray(response) ? response[0] : response];
   }));
-  const scheduleDataError = scheduleError || assignmentError || songError;
+  const scheduleDataError = scheduleError || assignmentError || songError || plannedError || directoryError;
 
   if (memberView) {
     const [{ data: rehearsals }, { data: unavailability }] = await Promise.all([
@@ -245,6 +254,13 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         {upcomingSchedules.length===0?<div className="card"><p>Ainda não existem escalas futuras.</p><Link className="button primary" href="/worship/schedules/new">Criar a primeira escala</Link></div>
           :upcomingSchedules.map(schedule=>{
           const team=(assignments??[]).filter(assignment=>assignment.schedule_id===schedule.id);
+          const plannedTeam=(plannedParticipants??[]).filter(person=>person.schedule_id===schedule.id);
+          const names=new Map<string,string>();
+          for(const participant of team) names.set(participant.membership_id,linkedNames.get(participant.membership_id)??"Integrante");
+          for(const participant of plannedTeam){
+            const person=Array.isArray(participant.ministry_people)?participant.ministry_people[0]:participant.ministry_people;
+            names.set(participant.person_id,person?.full_name??"Integrante");
+          }
           const counts = { confirmed: 0, declined: 0, pending: 0 };
           for (const assignment of team) {
             counts[worshipResponseStatus(responseByAssignment.get(assignment.id)?.response_status)]++;
@@ -260,7 +276,9 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
               <div className="worship-service-details">
                 <div className="button-row"><span className="pill gold">Grupo {schedule.group_code??"—"}</span><span className={schedule.publication_state==="published"?"pill ok":"pill"}>{schedule.publication_state==="published"?"Publicada":"Por publicar"}</span></div>
                 <h3>{schedule.title}</h3>
-                <p className="muted small">{formatWorshipDateTime(schedule.starts_at)} · {team.length} integrantes · {musicCount} músicas</p>
+                <p className="muted small">{formatWorshipDateTime(schedule.starts_at)} · {names.size} {names.size===1?"integrante":"integrantes"} · {musicCount} músicas</p>
+                {names.size>0&&<p className="muted small">{[...names.values()].sort((a,b)=>a.localeCompare(b,"pt-PT")).join(" · ")}</p>}
+                {plannedTeam.length>0&&<p className="muted small">{new Set(plannedTeam.map(person=>person.person_id)).size} com conta por ativar</p>}
                 {schedule.publication_state==="published"&&team.length>0&&<div className="worship-service-progress" aria-label="Respostas da equipa">
                   <span>✓ {counts.confirmed} confirmadas</span>
                   <span>◷ {counts.pending} pendentes</span>

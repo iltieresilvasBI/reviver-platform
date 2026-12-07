@@ -28,14 +28,14 @@ export function WorshipGroupSelection({vocals,instruments}:{vocals:Record<string
      {vocal&&<section className="card" aria-live="polite">
        <strong>Vocais · Grupo {vocal}</strong>
        {!vocals[vocal]?.length?<p className="muted small">Este grupo ainda não tem integrantes. Configura a equipa antes de publicar.</p>:
-         <ul>{vocals[vocal].map((p,i)=><li key={p.id+"-"+i}>{p.name} · {p.role}{!p.ready?" (a aguardar ativação)":""}</li>)}</ul>}
+         <ul>{vocals[vocal].map((p,i)=><li key={p.id+"-"+i}>{p.name} · {p.role}{!p.ready?" (conta por ativar)":""}</li>)}</ul>}
      </section>}
      {instrument&&<section className="card" aria-live="polite">
        <strong>Instrumentistas · {selected?.name}</strong>
        {!selected?.people.length?<p className="muted small">Este grupo ainda não tem instrumentistas.</p>:
-         <ul>{selected.people.map((p,i)=><li key={p.id+"-"+i}>{p.name} · {p.role}{!p.ready?" (a aguardar ativação)":""}</li>)}</ul>}
+         <ul>{selected.people.map((p,i)=><li key={p.id+"-"+i}>{p.name} · {p.role}{!p.ready?" (conta por ativar)":""}</li>)}</ul>}
      </section>}
    </div>}
-   {(vocal||instrument)&&<p className="muted small">Ao criar a escala, os integrantes ativos e disponíveis serão adicionados automaticamente. Os pré-cadastrados são mostrados para consulta, mas só entram após ativarem a conta.</p>}
+   {(vocal||instrument)&&<p className="muted small">Os integrantes ativos entram na escala ao criar. Quem ainda não tem conta pode ser escalado e confirma a presença depois de ativar o acesso.</p>}
  </div>;
 }

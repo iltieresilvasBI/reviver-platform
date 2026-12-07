@@ -54,6 +54,10 @@ export async function autoFillBand(formData:FormData){
   const supabase=await createClient();
   const scheduleId=String(formData.get("scheduleId")??"");
   const templateId=String(formData.get("templateId")??"");
+  const returnToParticipants=formData.get("returnToParticipants")==="true";
+  const bandResult=(message:string)=>redirect(returnToParticipants&&scheduleId
+    ?"/worship/schedules/new?"+new URLSearchParams({schedule:scheduleId,step:"participants",message}).toString()
+    :"/worship/band-rotation?"+new URLSearchParams({schedule:scheduleId,message}).toString());
   const [{data:schedule,error:scheduleError},{data:slots,error:slotError},{data:profiles,error:profileError},{data:existing}]=await Promise.all([
     supabase.from("worship_schedules").select("id,starts_at").eq("id",scheduleId).maybeSingle(),
     supabase.from("worship_band_template_slots").select("role,required_count,sort_order").eq("template_id",templateId).order("sort_order"),
@@ -61,9 +65,10 @@ export async function autoFillBand(formData:FormData){
     supabase.from("worship_schedule_members").select("membership_id,role").eq("schedule_id",scheduleId),
   ]);
   if(scheduleError||slotError||profileError||!schedule){
-    redirect("/worship/band-rotation?message="+encodeURIComponent(scheduleError?.message??slotError?.message??profileError?.message??"Dados da escala indisponíveis."));
+    bandResult(scheduleError?.message??slotError?.message??profileError?.message??"Dados da escala indisponíveis.");
   }
-  if(!(slots??[]).length) redirect("/worship/band-rotation?message="+encodeURIComponent("Esta combinação ainda não tem instrumentos."));
+  if(!schedule) return;
+  if(!(slots??[]).length) bandResult("Esta combinação ainda não tem instrumentos.");
 
   const day=lisbonDate(schedule.starts_at);
   const cutoff=new Date(schedule.starts_at); cutoff.setDate(cutoff.getDate()-120);
@@ -113,14 +118,14 @@ export async function autoFillBand(formData:FormData){
 
   if(rows.length){
     const {error}=await supabase.from("worship_schedule_members").insert(rows);
-    if(error) redirect("/worship/band-rotation?message="+encodeURIComponent(error.message));
+    if(error) bandResult(error.message);
   }
   revalidatePath("/worship");
   revalidatePath("/worship/schedules/new");
-  redirect("/worship/band-rotation?message="+encodeURIComponent(
+  bandResult(
     rows.length+" instrumentista"+(rows.length===1?"":"s")+" adicionado"+(rows.length===1?"":"s")+
     (missing.length?" · faltou cobrir: "+missing.join(", "):" · banda coberta")
-  ));
+  );
 }
 
 export async function generateAutomaticBackups(_formData:FormData){
