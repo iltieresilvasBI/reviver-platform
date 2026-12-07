@@ -5,7 +5,7 @@ import {getAccessContext} from "@/lib/auth";
 import {createWorshipMember,decideWorship} from "../actions";
 import {removeManualBackup,saveTeamMember,saveDirectoryRoles} from "./actions";
 import {BackupPicker} from "./backup-picker";
-import {activatePreregisteredWorshipPerson} from "./preregistration-actions";
+import {setWorshipMemberAccess} from "./preregistration-actions";
 
 const roles=[
   ["cantor_principal","Cantor principal"],["backing_vocal","Backing vocal"],
@@ -15,6 +15,20 @@ const roles=[
 ] as const;
 const labelRole=(value:string)=>roles.find(([id])=>id===value)?.[1]??value;
 const groups=["A","B","C","D"] as const;
+
+function AccessToggle({name,id,active,group,directory=false}:{
+  name:string;id:string;active:boolean;group:string;directory?:boolean;
+}){
+  const label=active?"Desativar":"Ativar";
+  return <form action={setWorshipMemberAccess}>
+    <input type="hidden" name={directory?"personId":"membershipId"} value={id}/>
+    <input type="hidden" name="active" value={String(!active)}/>
+    <input type="hidden" name="returnGroup" value={group}/>
+    <SubmitButton className={active?"button":"button primary"} pendingText={active?"A desativar…":"A ativar…"} aria-label={label+" "+name}>
+      {label}
+    </SubmitButton>
+  </form>;
+}
 
 export default async function WorshipTeamPage({searchParams}:{
   searchParams:Promise<{message?:string;group?:string;member?:string;add?:string}>
@@ -36,21 +50,22 @@ export default async function WorshipTeamPage({searchParams}:{
   const {data:preRegistered,error:preRegistrationError}=worshipNetwork
     ?await ctx.supabase.from("ministry_person_assignments")
       .select("person_id,roles,group_code,active,ministry_people!inner(id,full_name,email,linked_user_id)")
-      .eq("network_id",worshipNetwork.id).eq("active",true)
+      .eq("network_id",worshipNetwork.id)
     :{data:[],error:null};
   const pendingRegistrations=(preRegistered??[])
-    .filter((entry:any)=>entry.ministry_people&&!entry.ministry_people.linked_user_id)
+    .filter((entry:any)=>entry.ministry_people&&!entry.ministry_people.linked_user_id&&(entry.active||ctx.isAdmin))
     .sort((a:any,b:any)=>String(a.ministry_people.full_name).localeCompare(String(b.ministry_people.full_name),"pt-PT"));
   const profileById=new Map((profiles??[]).map((p:any)=>[p.membership_id,p]));
-  const people=(directory??[]).filter((m:any)=>["active","pending","invited"].includes(m.status));
+  const people=(directory??[]).filter((m:any)=>["active","pending","invited"].includes(m.status)||(ctx.isAdmin&&m.status==="revoked"));
   const active=people.filter((m:any)=>m.status==="active"&&(profileById.get(m.membership_id)?.active!==false));
-  const selectedGroup=groups.includes(qs.group as typeof groups[number])?qs.group:"";
-  const displayed=active.filter((m:any)=>!selectedGroup||profileById.get(m.membership_id)?.group_code===selectedGroup)
-    .sort((a:any,b:any)=>String(a.display_name||a.email).localeCompare(String(b.display_name||b.email),"pt-PT"));
+  const selectedGroup=groups.find(group=>group===qs.group)??"";
+  const inactive=ctx.isAdmin?people.filter((m:any)=>m.status==="revoked"||(m.status==="active"&&profileById.get(m.membership_id)?.active===false)):[];
+  const displayed=[...active,...inactive].filter((m:any)=>!selectedGroup||profileById.get(m.membership_id)?.group_code===selectedGroup)
+    .sort((a:any,b:any)=>Number(a.status==="revoked")-Number(b.status==="revoked")||String(a.display_name||a.email).localeCompare(String(b.display_name||b.email),"pt-PT"));
   const pending=people.filter((m:any)=>m.status==="pending");
   const countFor=(g:string)=>active.filter((m:any)=>profileById.get(m.membership_id)?.group_code===g).length
-    +pendingRegistrations.filter((m:any)=>m.group_code===g).length;
-  const totalWithPending=active.length+pendingRegistrations.length;
+    +pendingRegistrations.filter((m:any)=>m.active&&m.group_code===g).length;
+  const totalWithPending=active.length+pendingRegistrations.filter((entry:any)=>entry.active).length;
   const displayedPending=pendingRegistrations.filter((m:any)=>!selectedGroup||m.group_code===selectedGroup);
 
   const backupCandidateRows=(backupRoster??[]).map(row=>({
@@ -94,7 +109,7 @@ export default async function WorshipTeamPage({searchParams}:{
     <section className="hero-card">
       <p className="eyebrow">PESSOAS E FUNÇÕES</p>
       <h2>A tua equipa, organizada.</h2>
-      <p>Consulta as pessoas pré-cadastradas, ativa o acesso depois da confirmação do email e organiza grupos, funções e backups.</p>
+      <p>Consulta os pré-cadastros e organiza grupos, funções e backups.</p>
       <div className="button-row" style={{marginTop:16}}>
         <Link className="button primary" href="/worship/team?add=1#add-member">+ Adicionar integrante</Link>
         <a className="button" href="#pre-registered">Pré-cadastrados ({pendingRegistrations.length})</a>
@@ -138,8 +153,8 @@ export default async function WorshipTeamPage({searchParams}:{
             const initials=name.trim().split(/\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
             const identity="person:"+entry.person_id;
             const functions=(entry.roles??[]).filter((value:string)=>roles.some(([id])=>id===value)) as string[];
-            return <details className="card worship-person-card" key={entry.person_id} open={qs.member===identity?true:undefined}>
-              <summary className="list-row">
+            return <article className="card worship-person-card" key={entry.person_id}>
+              <div className="list-row" style={{padding:0,border:0}}>
               <div className="worship-person-summary">
                 <span className="worship-avatar" aria-hidden="true">{initials}</span>
                 <div>
@@ -147,11 +162,14 @@ export default async function WorshipTeamPage({searchParams}:{
                   <p className="muted small">{person.email}</p>
                   <div className="worship-person-tags">
                     <span className="pill gold">Grupo {entry.group_code??"—"}</span><span className={manager?"pill gold":"pill"}>{manager?"Gestor do Louvor (pendente)":"Integrante (pendente)"}</span>
-                    <span className="muted small">Conta ainda não vinculada</span>
+                    <span className={entry.active?"muted small":"pill gold"}>{entry.active?"Conta ainda não vinculada":"Desativado"}</span>
                   </div>
                 </div>
               </div>
-              </summary>
+              {ctx.isAdmin&&<AccessToggle directory name={name} id={entry.person_id} active={entry.active} group={selectedGroup}/>}
+              </div>
+              {entry.active&&<details style={{marginTop:12}} open={qs.member===identity?true:undefined}>
+                <summary>Grupo, funções e backups</summary>
               <form action={saveDirectoryRoles} className="form-grid" style={{marginTop:16}}>
                 <input type="hidden" name="primaryMembershipId" value={identity}/>
                 <div className="field">
@@ -167,11 +185,8 @@ export default async function WorshipTeamPage({searchParams}:{
                 <SubmitButton className="button" pendingText="A guardar…">Guardar grupo e funções</SubmitButton>
               </form>
               {renderBackups(identity,entry.group_code,functions)}
-              {ctx.isAdmin&&<form action={activatePreregisteredWorshipPerson}>
-                <input type="hidden" name="personId" value={entry.person_id}/>
-                <SubmitButton className="button" pendingText="A verificar…">Ativar após registo</SubmitButton>
-              </form>}
-            </details>;
+              </details>}
+            </article>;
           })}
       </div>
     </section>
@@ -202,10 +217,15 @@ export default async function WorshipTeamPage({searchParams}:{
           const memberBackups=(backups??[]).filter(row=>row.primary_key===identity);
           const memberName=String(member.display_name||member.email||"Membro");
           const initials=memberName.trim().split(/\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
-          return <details className="card worship-person-card" key={member.membership_id} open={qs.member===member.membership_id?true:undefined}>
-            <summary style={{cursor:"pointer",padding:"6px 0"}}>
+          const accessActive=member.status==="active"&&profile?.active!==false;
+          return <article className="card worship-person-card" key={member.membership_id}>
+            <div className="list-row" style={{padding:0,border:0}}>
               <div className="worship-person-summary"><span className="worship-avatar" aria-hidden="true">{initials}</span><div><strong>{memberName}</strong><div className="worship-person-tags"><span className="pill gold">Grupo {profile?.group_code??"—"}</span><span className="muted small">{memberRoles.length?memberRoles.map(labelRole).join(" · "):"Funções por definir"}</span><span className="muted small">· {memberBackups.length} backups</span></div></div></div>
-            </summary>
+              {ctx.isAdmin&&<AccessToggle name={memberName} id={member.membership_id} active={accessActive} group={selectedGroup}/>}
+            </div>
+            {!accessActive&&<p className="muted small">Acesso ao Louvor desativado</p>}
+            {accessActive&&<details style={{marginTop:12}} open={qs.member===member.membership_id?true:undefined}>
+              <summary>Grupo, funções e backups</summary>
             <form action={saveTeamMember} className="form-grid" style={{marginTop:16}}>
               <input type="hidden" name="membershipId" value={member.membership_id}/><input type="hidden" name="returnGroup" value={selectedGroup}/>
               <div className="field"><label>Grupo vocal</label><select name="groupCode" defaultValue={profile?.group_code??""}><option value="">Sem grupo</option>{groups.map(g=><option key={g} value={g}>Grupo {g}</option>)}</select></div>
@@ -216,7 +236,8 @@ export default async function WorshipTeamPage({searchParams}:{
             </form>
 
             {renderBackups(identity,profile?.group_code??null,memberRoles,member.membership_id)}
-          </details>;
+            </details>}
+          </article>;
         })}
       </div>
     </section>
