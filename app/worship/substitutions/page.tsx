@@ -39,12 +39,13 @@ export default async function WorshipSubstitutionsPage({
   }
 
   const now=new Date().toISOString();
-  const [{data:schedules},{data:assignments},{data:requests},{data:offers},{data:events}]=await Promise.all([
+  const [{data:schedules},{data:assignments},{data:requests},{data:offers},{data:events},{data:candidates,error:candidateError}]=await Promise.all([
     ctx.supabase.from("worship_schedules").select("id,title,starts_at,group_code,status,publication_state").gte("starts_at",now).eq("publication_state","published").neq("status","cancelled").neq("status","completed").order("starts_at"),
     ctx.supabase.from("worship_schedule_members").select("id,schedule_id,membership_id,role,attendance_status"),
     ctx.supabase.from("worship_substitution_requests").select("*").order("created_at",{ascending:false}),
     ctx.supabase.from("worship_substitution_offers").select("*").order("priority"),
     ctx.supabase.from("worship_substitution_events").select("*").order("created_at",{ascending:false}).limit(100),
+    membership?.status==="active"?ctx.supabase.rpc("my_worship_substitution_candidates"):{data:[],error:null},
   ]);
 
   const scheduleById=new Map((schedules??[]).map((s:any)=>[s.id,s]));
@@ -59,18 +60,20 @@ export default async function WorshipSubstitutionsPage({
     {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
     <div className="button-row" style={{marginBottom:18}}>
       <a className="button" href={memberMode?"/worship?view=mine":"/worship"}>← Voltar ao Louvor</a>
-      {canLead&&<Link className="button" href="/worship/band-rotation">Combinações e backups</Link>}
+      {canLead&&!memberMode&&<Link className="button" href="/worship/band-rotation">Combinações e backups</Link>}
     </div>
 
     <section className="hero-card">
       <p className="eyebrow">SUBSTITUIÇÃO AUTOMÁTICA</p>
       <h2>Peça uma troca ou responda como backup.</h2>
-      <p>Se não podes servir, pede uma troca. Os backups disponíveis recebem o pedido; a primeira aceitação válida atualiza a escala. Podes acompanhar as respostas aqui.</p><div className="button-row" style={{marginTop:16}}><a className="button primary" href="#request-change">Preciso de substituição</a><a className="button" href="#backup-offers">Responder a pedido</a></div>
+      <p>Escolhe um dos teus backups disponíveis para essa função. Quando o backup aceitar, a escala é atualizada automaticamente.</p><div className="button-row" style={{marginTop:16}}><a className="button primary" href="#request-change">Preciso de substituição</a><a className="button" href="#backup-offers">Responder a pedido</a></div>
     </section>
 
+    {candidateError&&<p className="notice warn" role="status">Não foi possível carregar os teus backups disponíveis.</p>}
     <div id="request-change" className="section-title"><div><p className="eyebrow">MINHAS ESCALAS</p><h2>Preciso de substituição</h2></div></div>
     <div className="list">{myAssignments.length===0?<div className="empty">Não tens escalas futuras atribuídas.</div>:myAssignments.map((a:any)=>{
       const schedule=scheduleById.get(a.schedule_id) as any;
+      const availableBackups=(candidates??[]).filter((backup:{assignment_id:string})=>backup.assignment_id===a.id);
       const existing=(requests??[]).find((r:any)=>r.assignment_id===a.id&&!["rejected","cancelled","approved"].includes(r.status));
       const completed=(requests??[]).find((r:any)=>r.assignment_id===a.id&&r.status==="approved");
       return <article className={qs.schedule===a.schedule_id?"card worship-focused":"card"} key={a.id}>
@@ -82,14 +85,26 @@ export default async function WorshipSubstitutionsPage({
           {completed&&<span className="pill ok">substituído</span>}
         </div>
         {existing
-          ?<div className="notice">Pedido em aberto. A aguardar resposta dos backups.</div>
+          ?<div className="notice">Pedido em aberto. A aguardar resposta do backup.</div>
           :completed
             ?<div className="notice">Esta posição já foi substituída automaticamente.</div>
-            :<form action={requestAutomaticSubstitution} className="form-grid" style={{marginTop:12}}>
-              <input type="hidden" name="assignmentId" value={a.id}/>
-              <div className="field"><label>Observação opcional</label><input name="requesterNote" placeholder="Ex.: viagem, trabalho, compromisso"/></div>
-              <SubmitButton className="button" pendingText="A procurar substituto…">Pedir substituição automática</SubmitButton>
-            </form>}
+            :availableBackups.length===0
+              ?<p className="muted small">Nenhum dos teus backups está disponível para esta função neste culto.</p>
+              :<form action={requestAutomaticSubstitution} className="form-grid" style={{marginTop:12}}>
+                <input type="hidden" name="assignmentId" value={a.id}/>
+                <input type="hidden" name="scheduleId" value={a.schedule_id}/>
+                {memberMode&&<input type="hidden" name="view" value="mine"/>}
+                <div className="field">
+                  <label htmlFor={"substitute-"+a.id}>Escolher backup</label>
+                  <select name="backupMembershipId" id={"substitute-"+a.id} required defaultValue="">
+                    <option value="" disabled>Selecionar backup</option>
+                    {availableBackups.map((backup:{membership_id:string;backup_name:string;backup_group:string;priority:number})=>
+                      <option key={backup.membership_id} value={backup.membership_id}>{backup.backup_name} · Grupo {backup.backup_group} · {backup.priority}.ª prioridade</option>)}
+                  </select>
+                </div>
+                <div className="field"><label>Observação opcional</label><input name="requesterNote" maxLength={500} placeholder="Ex.: viagem, trabalho, compromisso"/></div>
+                <SubmitButton className="button" pendingText="A enviar…">Enviar pedido de troca</SubmitButton>
+              </form>}
       </article>;
     })}</div>
 
@@ -109,11 +124,13 @@ export default async function WorshipSubstitutionsPage({
         <div className="button-row" style={{marginTop:12}}>
           <form action={respondAutomaticSubstitution}>
             <input type="hidden" name="offerId" value={offer.id}/>
+            {memberMode&&<input type="hidden" name="view" value="mine"/>}
             <input type="hidden" name="decision" value="accept"/>
             <SubmitButton className="button primary" pendingText="A confirmar…">Posso substituir</SubmitButton>
           </form>
           <form action={respondAutomaticSubstitution}>
             <input type="hidden" name="offerId" value={offer.id}/>
+            {memberMode&&<input type="hidden" name="view" value="mine"/>}
             <input type="hidden" name="decision" value="decline"/>
             <SubmitButton className="button" pendingText="A registar…">Não posso</SubmitButton>
           </form>
@@ -121,7 +138,7 @@ export default async function WorshipSubstitutionsPage({
       </article>;
     })}</div>
 
-    {canLead&&<>
+    {canLead&&!memberMode&&<>
       <div className="section-title"><div><p className="eyebrow">REGISTO</p><h2>Histórico automático</h2></div><span className="muted small">A liderança acompanha; não precisa aprovar.</span></div>
       <div className="list">{(events??[]).length===0?<div className="empty">Ainda não há eventos de substituição.</div>:(events??[]).map((event:any)=>{
         const from=personByMembership.get(event.from_membership_id) as any;

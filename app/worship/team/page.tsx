@@ -3,7 +3,7 @@ import {AppShell} from "@/components/app-shell";
 import {SubmitButton} from "@/components/submit-button";
 import {getAccessContext} from "@/lib/auth";
 import {createWorshipMember,decideWorship} from "../actions";
-import {removeManualBackup,saveTeamMember} from "./actions";
+import {removeManualBackup,saveTeamMember,saveDirectoryRoles} from "./actions";
 import {BackupPicker} from "./backup-picker";
 import {activatePreregisteredWorshipPerson} from "./preregistration-actions";
 
@@ -26,10 +26,11 @@ export default async function WorshipTeamPage({searchParams}:{
     <section className="hero-card"><h2>Área de gestão reservada à liderança.</h2><Link className="button" href="/worship">Voltar às minhas escalas</Link></section>
   </AppShell>;
 
-  const [{data:directory,error:dirError},{data:profiles,error:profileError},{data:backups,error:backupError}]=await Promise.all([
+  const [{data:directory,error:dirError},{data:profiles,error:profileError},{data:backups,error:backupError},{data:backupRoster,error:rosterError}]=await Promise.all([
     ctx.supabase.rpc("worship_member_directory"),
     ctx.supabase.from("worship_member_profiles").select("membership_id,group_code,roles,active"),
-    ctx.supabase.from("worship_member_backup_pool").select("primary_membership_id,backup_membership_id,role,priority").eq("active",true).order("priority")
+    ctx.supabase.from("worship_roster_backups").select("primary_key,backup_key,backup_name,backup_group,backup_membership_id,role,priority,eligible").order("priority"),
+    ctx.supabase.from("worship_backup_roster").select("identity,membership_id,display_name,group_code,roles").order("display_name")
   ]);
   const {data:worshipNetwork}=await ctx.supabase.from("networks").select("id").eq("slug","worship").maybeSingle();
   const {data:preRegistered,error:preRegistrationError}=worshipNetwork
@@ -42,7 +43,6 @@ export default async function WorshipTeamPage({searchParams}:{
     .sort((a:any,b:any)=>String(a.ministry_people.full_name).localeCompare(String(b.ministry_people.full_name),"pt-PT"));
   const profileById=new Map((profiles??[]).map((p:any)=>[p.membership_id,p]));
   const people=(directory??[]).filter((m:any)=>["active","pending","invited"].includes(m.status));
-  const personById=new Map(people.map((p:any)=>[p.membership_id,p]));
   const active=people.filter((m:any)=>m.status==="active"&&(profileById.get(m.membership_id)?.active!==false));
   const selectedGroup=groups.includes(qs.group as typeof groups[number])?qs.group:"";
   const displayed=active.filter((m:any)=>!selectedGroup||profileById.get(m.membership_id)?.group_code===selectedGroup)
@@ -53,9 +53,44 @@ export default async function WorshipTeamPage({searchParams}:{
   const totalWithPending=active.length+pendingRegistrations.length;
   const displayedPending=pendingRegistrations.filter((m:any)=>!selectedGroup||m.group_code===selectedGroup);
 
+  const backupCandidateRows=(backupRoster??[]).map(row=>({
+    id:row.identity,name:row.display_name,group:row.group_code,roles:row.roles??[],ready:Boolean(row.membership_id)
+  }));
+  function renderBackups(identity:string,group:string|null,functions:string[],returnMemberId=identity){
+    const memberBackups=(backups??[]).filter(row=>row.primary_key===identity);
+    return <>
+      <div className="section-title"><h3>Backups deste integrante</h3></div>
+      <div className="list">{memberBackups.length===0
+        ?<p className="muted small">Ainda não tem backups atribuídos.</p>
+        :memberBackups.map(row=><div className="list-row" key={row.role+"-"+row.backup_key}>
+          <div>
+            <strong>{row.backup_name}</strong> · {labelRole(row.role)} · prioridade {row.priority}
+            <p className="muted small">Grupo {row.backup_group??"—"}{!row.eligible?" · atribuição por rever":!row.backup_membership_id?" · conta por ativar":""}</p>
+          </div>
+          <form action={removeManualBackup}>
+            <input type="hidden" name="primaryMembershipId" value={identity}/>
+            <input type="hidden" name="returnMemberId" value={returnMemberId}/>
+            <input type="hidden" name="returnGroup" value={selectedGroup}/>
+            <input type="hidden" name="backupMembershipId" value={row.backup_key}/>
+            <input type="hidden" name="role" value={row.role}/>
+            <SubmitButton className="button" pendingText="A remover…">Remover</SubmitButton>
+          </form>
+        </div>)}
+      </div>
+      {functions.length>0&&<BackupPicker
+        primaryId={identity}
+        primaryGroup={group}
+        returnMemberId={returnMemberId}
+        returnGroup={selectedGroup}
+        roles={roles.filter(([id])=>functions.includes(id)).map(([id,label])=>({id,label}))}
+        candidates={backupCandidateRows}
+      />}
+    </>;
+  }
+
   return <AppShell title="Equipa e grupos" active="/worship/team" email={ctx.email} variant="worship-leader" isGeneralAdmin={ctx.isAdmin} showRoleSwitcher={canLead}>
     {qs.message&&<div className="notice" role="status">{qs.message}</div>}
-    {(dirError||profileError||backupError||preRegistrationError)&&<div className="notice warn">Alguns dados da equipa não puderam ser carregados. Confirma as permissões e tenta novamente.</div>}
+    {(dirError||profileError||backupError||rosterError||preRegistrationError)&&<div className="notice warn">Alguns dados da equipa não puderam ser carregados. Confirma as permissões e tenta novamente.</div>}
     <section className="hero-card">
       <p className="eyebrow">PESSOAS E FUNÇÕES</p>
       <h2>A tua equipa, organizada.</h2>
@@ -92,7 +127,7 @@ export default async function WorshipTeamPage({searchParams}:{
 
     <section id="pre-registered" style={{marginTop:24}}>
       <div className="section-title"><div><p className="eyebrow">REGISTOS DO MINISTÉRIO</p><h2>À espera de criação de conta</h2></div><span className="muted small">{displayedPending.length} pessoa{displayedPending.length===1?"":"s"}</span></div>
-      <p className="muted small" style={{marginBottom:14}}>Estas pessoas já estão no diretório e distribuídas pelos grupos de teste. Ao criarem e confirmarem a conta com o mesmo email, o acesso e as escalas serão associados automaticamente na primeira visita ao Louvor. O botão de ativação manual é uma alternativa. Gestor do Louvor não significa Administrador Geral.</p>
+      <p className="muted small" style={{marginBottom:14}}>Define grupos, funções e backups enquanto a conta aguarda ativação. Ao confirmarem o mesmo e-mail, as pessoas passam a receber os pedidos de troca no portal.</p>
       <div className="list">
         {displayedPending.length===0
           ?<div className="empty">Nenhuma pessoa com registo pendente. Os cadastros ativados aparecem na lista de integrantes.</div>
@@ -101,7 +136,10 @@ export default async function WorshipTeamPage({searchParams}:{
             const manager=(entry.roles??[]).includes("gestor_louvor");
             const name=String(person.full_name||person.email||"Integrante");
             const initials=name.trim().split(/\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
-            return <article className="card list-row" key={entry.person_id}>
+            const identity="person:"+entry.person_id;
+            const functions=(entry.roles??[]).filter((value:string)=>roles.some(([id])=>id===value)) as string[];
+            return <details className="card worship-person-card" key={entry.person_id} open={qs.member===identity?true:undefined}>
+              <summary className="list-row">
               <div className="worship-person-summary">
                 <span className="worship-avatar" aria-hidden="true">{initials}</span>
                 <div>
@@ -113,11 +151,27 @@ export default async function WorshipTeamPage({searchParams}:{
                   </div>
                 </div>
               </div>
+              </summary>
+              <form action={saveDirectoryRoles} className="form-grid" style={{marginTop:16}}>
+                <input type="hidden" name="primaryMembershipId" value={identity}/>
+                <div className="field">
+                  <label htmlFor={"directory-group-"+entry.person_id}>Grupo vocal</label>
+                  <select id={"directory-group-"+entry.person_id} name="groupCode" defaultValue={entry.group_code??""}>
+                    <option value="">Sem grupo</option>
+                    {groups.map(group=><option key={group} value={group}>Grupo {group}</option>)}
+                  </select>
+                </div>
+                <fieldset className="card"><legend>Funções deste integrante</legend>
+                  <div className="grid grid-3">{roles.map(([id,label])=><label className="button-row" key={id}><input type="checkbox" name="roles" value={id} defaultChecked={functions.includes(id)}/> {label}</label>)}</div>
+                </fieldset>
+                <SubmitButton className="button" pendingText="A guardar…">Guardar grupo e funções</SubmitButton>
+              </form>
+              {renderBackups(identity,entry.group_code,functions)}
               {ctx.isAdmin&&<form action={activatePreregisteredWorshipPerson}>
                 <input type="hidden" name="personId" value={entry.person_id}/>
                 <SubmitButton className="button" pendingText="A verificar…">Ativar após registo</SubmitButton>
               </form>}
-            </article>;
+            </details>;
           })}
       </div>
     </section>
@@ -144,7 +198,8 @@ export default async function WorshipTeamPage({searchParams}:{
         {displayed.map((member:any)=>{
           const profile=profileById.get(member.membership_id) as any;
           const memberRoles=(profile?.roles??[]) as string[];
-          const memberBackups=(backups??[]).filter((b:any)=>b.primary_membership_id===member.membership_id);
+          const identity=(backupRoster??[]).find(row=>row.membership_id===member.membership_id)?.identity??member.membership_id;
+          const memberBackups=(backups??[]).filter(row=>row.primary_key===identity);
           const memberName=String(member.display_name||member.email||"Membro");
           const initials=memberName.trim().split(/\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
           return <details className="card worship-person-card" key={member.membership_id} open={qs.member===member.membership_id?true:undefined}>
@@ -160,24 +215,7 @@ export default async function WorshipTeamPage({searchParams}:{
               <SubmitButton className="button primary" pendingText="A guardar…">Guardar grupo e funções</SubmitButton>
             </form>
 
-            <div className="section-title"><h3>Backups deste integrante</h3></div>
-            <div className="list">{memberBackups.length===0?<p className="muted small">Ainda não tem backups atribuídos.</p>:memberBackups.map((b:any)=>{
-              const backup=personById.get(b.backup_membership_id) as any;
-              return <div className="list-row" key={b.role+"-"+b.backup_membership_id}>
-                <span>{labelRole(b.role)}: <strong>{backup?.display_name||backup?.email||"Integrante"}</strong> · prioridade {b.priority}</span>
-                <form action={removeManualBackup}><input type="hidden" name="primaryMembershipId" value={member.membership_id}/><input type="hidden" name="returnGroup" value={selectedGroup}/><input type="hidden" name="backupMembershipId" value={b.backup_membership_id}/><input type="hidden" name="role" value={b.role}/><SubmitButton className="button" pendingText="A remover…">Remover</SubmitButton></form>
-              </div>;
-            })}</div>
-            {memberRoles.length>0&&<BackupPicker
-              primaryId={member.membership_id}
-              returnGroup={selectedGroup}
-              roles={roles.filter(([id])=>memberRoles.includes(id)).map(([id,label])=>({id,label}))}
-              candidates={active.map((p:any)=>({
-                id:p.membership_id,
-                name:String(p.display_name||p.email),
-                roles:profileById.get(p.membership_id)?.roles??[]
-              }))}
-            />}
+            {renderBackups(identity,profile?.group_code??null,memberRoles,member.membership_id)}
           </details>;
         })}
       </div>

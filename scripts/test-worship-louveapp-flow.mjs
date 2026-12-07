@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync,readdirSync} from "node:fs";
 import ts from "typescript";
 
 const source=(p)=>readFileSync(p,"utf8");
@@ -7,6 +7,7 @@ const wizard=source("app/worship/schedules/new/page.tsx");
 const home=source("app/worship/page.tsx");
 const swaps=source("app/worship/substitutions/page.tsx");
 const swapActions=source("app/worship/substitutions/actions.ts");
+const backupMigration=source("supabase/migrations/"+readdirSync("supabase/migrations").find(filename=>filename.endsWith("_worship_scoped_backup_requests.sql")));
 const calendar=source("app/worship/calendar/route.ts");
 const share=source("app/worship/share/page.tsx");
 const webhook=source("app/api/integrations/whatsapp/webhook/route.ts");
@@ -40,9 +41,10 @@ assertHas(calendar,'if(selectedScheduleId&&!scheduleIds.includes(selectedSchedul
 assertHas(calendar,'.eq("publication_state","published")',"Calendar excludes drafts");
 assertHas(calendar,'selectedScheduleId?r.schedule_id===selectedScheduleId',"Single-schedule export only includes linked rehearsal");
 assertHas(swaps,'.eq("publication_state","published")',"Substitution UI excludes drafts");
-assertHas(swapActions,'schedule.publication_state!=="published"',"Substitution action rejects drafts");
-assertHas(swapActions,'schedule.status==="cancelled"',"Substitution action rejects cancelled services");
-assertHas(swapActions,'new Date(schedule.starts_at)<=new Date()',"Substitution action rejects past services");
+assertHas(backupMigration,"s.publication_state='published'","Substitution RPC rejects drafts");
+assertHas(backupMigration,"s.status in ('planned','confirmed')","Substitution RPC rejects cancelled services");
+assertHas(backupMigration,"s.starts_at>now()","Substitution RPC rejects past services");
+assertHas(swapActions,'rpc("create_worship_backup_request"',"Substitution action delegates eligibility to the database");
 assertHas(webhook,'alreadyProcessed?.processing_status==="processed"',"Duplicate Meta events are ignored when already processed");
 assertHas(webhook,'verifyWhatsAppWebhookSignature',"Webhook authenticates Meta signature");
 assertHas(send,'Boolean(pref?.communication_opt_in)',"Outbound sends require explicit individual opt-in");

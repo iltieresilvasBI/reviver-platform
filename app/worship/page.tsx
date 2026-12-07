@@ -109,7 +109,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
   const scheduleDataError = scheduleError || assignmentError || songError || plannedError || directoryError;
 
   if (memberView) {
-    const [{ data: rehearsals }, { data: unavailability }] = await Promise.all([
+    const [{ data: rehearsals }, { data: unavailability }, { data: myBackups, error: myBackupsError }] = await Promise.all([
       scheduleIds.length
         ? ctx.supabase.from("worship_rehearsals").select("schedule_id,starts_at,location")
           .in("schedule_id", scheduleIds).order("starts_at")
@@ -118,6 +118,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         ? ctx.supabase.from("worship_member_unavailability").select("id,starts_on,ends_on,reason")
           .eq("membership_id", memberId).gte("ends_on", worshipDateKey(now)).order("starts_on")
         : emptyList,
+      memberId ? ctx.supabase.rpc("my_worship_backups") : emptyList,
     ]);
     const memberSchedules = upcomingSchedules;
     const myUnavailability = unavailability ?? [];
@@ -138,6 +139,16 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         </section>
 
         <div className="worship-tabs"><a href="#my-schedules" aria-current="page">Próximas</a><Link href="/worship/repertoire?view=mine">Repertório</Link><Link href="/worship/substitutions?view=mine">Trocas</Link></div>
+        <section id="my-backups" className="card" style={{marginTop:16}}>
+          <h2>Os meus backups</h2>
+          {myBackupsError?<p className="notice warn" role="status">Não foi possível carregar os teus backups.</p>:
+            !(myBackups??[]).length?<p className="muted">A gestão ainda não atribuiu backups às tuas funções.</p>:
+            <div className="list">{(myBackups??[]).map((backup:{role:string;priority:number;backup_name:string;backup_group:string;ready:boolean})=>
+              <div className="list-row" key={backup.role+"-"+backup.priority+"-"+backup.backup_name}>
+                <div><strong>{backup.backup_name}</strong><p className="muted small">{roleLabel(backup.role)} · Grupo {backup.backup_group} · {backup.priority}.ª prioridade</p></div>
+                {!backup.ready&&<span className="pill gold">Conta por ativar</span>}
+              </div>)}</div>}
+        </section>
         <div id="my-schedules" className="section-title"><div><p className="eyebrow">ESCALAS</p><h2>Minhas próximas participações</h2></div><span className="muted small">Definidas pela gestão do Louvor</span></div>
         <div className="list">{memberSchedules.length===0?<div className="empty">Não tens nenhuma escala futura atribuída.</div>:memberSchedules.map(schedule=>{
           const myRoles = (assignments ?? []).filter(assignment => assignment.schedule_id === schedule.id);

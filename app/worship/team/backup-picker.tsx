@@ -4,16 +4,16 @@ import {useState} from "react";
 import {SubmitButton} from "@/components/submit-button";
 import {addManualBackup} from "./actions";
 
-type Candidate={id:string;name:string;roles:string[]};
+type Candidate={id:string;name:string;roles:string[];group:string|null;ready:boolean};
 type Role={id:string;label:string};
 
-export function BackupPicker({primaryId,returnGroup="",roles,candidates}:{
-  primaryId:string;returnGroup?:string;roles:Role[];candidates:Candidate[];
+export function BackupPicker({primaryId,primaryGroup,returnMemberId,returnGroup="",roles,candidates}:{
+  primaryId:string;primaryGroup:string|null;returnMemberId:string;returnGroup?:string;roles:Role[];candidates:Candidate[];
 }){
   const [role,setRole]=useState(roles[0]?.id??"");
-  const eligible=candidates.filter(c=>c.id!==primaryId&&c.roles.includes(role));
+  const eligible=candidates.filter(c=>c.id!==primaryId&&primaryGroup&&c.group&&c.group!==primaryGroup&&c.roles.includes(role));
   return <form action={addManualBackup} className="form-grid" style={{marginTop:16}}>
-    <input type="hidden" name="primaryMembershipId" value={primaryId}/><input type="hidden" name="returnGroup" value={returnGroup}/>
+    <input type="hidden" name="primaryMembershipId" value={primaryId}/><input type="hidden" name="returnMemberId" value={returnMemberId}/><input type="hidden" name="returnGroup" value={returnGroup}/>
     <div className="grid grid-3">
       <div className="field">
         <label htmlFor={"role-"+primaryId}>Função</label>
@@ -25,7 +25,7 @@ export function BackupPicker({primaryId,returnGroup="",roles,candidates}:{
         <label htmlFor={"backup-"+primaryId}>Substituto</label>
         <select key={role} id={"backup-"+primaryId} name="backupMembershipId" defaultValue="" required disabled={eligible.length===0}>
           <option value="" disabled>{eligible.length?"Selecionar integrante":"Sem candidatos disponíveis"}</option>
-          {eligible.map(candidate=><option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+          {eligible.map(candidate=><option key={candidate.id} value={candidate.id}>{candidate.name} · Grupo {candidate.group}{!candidate.ready?" · conta por ativar":""}</option>)}
         </select>
       </div>
       <div className="field">
@@ -35,7 +35,7 @@ export function BackupPicker({primaryId,returnGroup="",roles,candidates}:{
         </select>
       </div>
     </div>
-    <p className="muted small">A lista mostra apenas integrantes ativos com a função selecionada. Se ninguém estiver disponível, atribui primeiro essa função a outro integrante.</p>
+    <p className="muted small">{primaryGroup?"São elegíveis os integrantes da mesma função que pertencem a outro grupo.":"Atribui primeiro um grupo ao integrante."}</p>
     <SubmitButton className="button" disabled={!role||eligible.length===0} pendingText="A atribuir…">+ Atribuir backup</SubmitButton>
   </form>;
 }
