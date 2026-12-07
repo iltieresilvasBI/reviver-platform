@@ -26,8 +26,20 @@ const share=read("app/worship/share/page.tsx");
 const actions=read("app/worship/actions.ts");
 const substitutionActions=read("app/worship/substitutions/actions.ts");
 const shareActions=read("app/worship/share/actions.ts");
+const loginPage=read("app/login/page.tsx");
+const loginForm=read("app/login/login-form.tsx");
+const adminActions=read("app/admin/actions.ts");
+const usersAdmin=read("app/admin/utilizadores/page.tsx");
 
 const contracts=[
+  [loginPage,"<LoginForm next={safeNext}/>","Login has a single stateful sign-in/signup form"],
+  [loginForm,"{creating&&<div","Password confirmation only appears during signup"],
+  [loginForm,"action={creating?signup:login}","Login and registration have distinct actions"],
+  [main,"showRoleSwitcher={canLead}","Leaders can switch into member mode"],
+  [main,'currentWorshipView="member"',"Member mode is explicitly selected"],
+  [shell,'Administrador Geral',"General administrator has an explicit identity"],
+  [adminActions,"Só o Administrador Geral titular","Admin delegation protected server-side"],
+  [usersAdmin,"canGrantGeneralAdmin?","Only owner sees admin delegation controls"],
   [main,'href="/worship/schedules/new"',"Manager can start a schedule"],
   [main,'step=participants',"Manager can resume/edit participant planning"],
   [main,'href="/worship/repertoire"',"Manager can manage the song catalog"],

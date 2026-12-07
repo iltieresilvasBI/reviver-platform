@@ -328,3 +328,13 @@ body[data-worship-theme="dark"] .worship-shell .worship-avatar{background:#3a426
   .worship-shell .worship-person-card>summary{padding:13px 15px!important}
   .worship-shell .worship-person-card>form,.worship-shell .worship-person-card>.list,.worship-shell .worship-person-card>.section-title,.worship-shell .worship-person-card>.form-grid{margin-left:12px!important;margin-right:12px!important}
 }
+
+
+/* Role-aware Worship navigation for managers who also serve. */
+.worship-header-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.worship-role-switch{display:flex;align-items:center;gap:2px;background:var(--surface);padding:4px;border-radius:12px;border:1px solid var(--border)}
+.worship-role-switch a{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:7px 12px;border-radius:9px;color:var(--muted);font-size:12px;font-weight:750;white-space:nowrap}
+.worship-role-switch a.active,.worship-role-switch a[aria-current="page"]{background:var(--gold-soft);color:var(--gold)}
+.worship-role-switch a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.worship-admin-identity{display:flex;gap:8px;align-items:center;margin:0 12px 13px;padding:10px 12px;border-radius:10px;background:var(--gold-soft);color:var(--gold);font-size:12px;font-weight:750}
+@media(max-width:720px){.worship-header-actions{width:100%;justify-content:space-between}.worship-shell .page-header{flex-wrap:wrap}.worship-role-switch a{padding:7px 10px}}
