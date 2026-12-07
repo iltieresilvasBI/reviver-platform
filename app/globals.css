@@ -354,3 +354,64 @@ body[data-worship-theme="dark"] .worship-shell .worship-avatar{background:#3a426
 }
 .worship-shell .notice[role="status"]{border-left:3px solid var(--ok)}
 .worship-shell .nav-item:focus-visible,.worship-shell .button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+
+/* Worship music library — compact streaming-library discovery and expandable song details. */
+.worship-shell .worship-music-intro{display:flex;align-items:center;justify-content:space-between;gap:22px;flex-wrap:wrap;margin:0 0 24px}
+.worship-shell .worship-music-intro h2{font-size:clamp(23px,2.4vw,32px);letter-spacing:-.04em;margin:4px 0 9px}
+.worship-shell .worship-music-intro p{margin:0;line-height:1.55}
+.worship-shell .worship-music-intro>.button{display:inline-flex;align-items:center;gap:9px}
+.worship-shell .worship-music-search{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px;background:var(--card);border:1px solid var(--border);border-radius:16px}
+.worship-shell .worship-music-search-query{display:flex;align-items:center;gap:12px;flex:1 1 270px;min-width:0;background:var(--bg);border:1px solid var(--border);border-radius:11px;padding:0 15px;color:var(--muted)}
+.worship-shell .worship-music-search-query:focus-within{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-soft)}
+.worship-shell .worship-music-search-query input{background:transparent!important;border:0!important;box-shadow:none!important;min-height:48px;width:100%;outline:0;color:var(--text);font-size:15px}
+.worship-shell .worship-music-search-query input::placeholder{color:var(--muted)}
+.worship-shell .worship-music-advanced{width:100%;border-top:1px solid var(--border);padding-top:11px}
+.worship-shell .worship-music-advanced summary{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;font-weight:750;cursor:pointer;width:max-content;list-style:none}
+.worship-shell .worship-music-advanced summary::-webkit-details-marker{display:none}
+.worship-shell .worship-music-filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0 2px}
+.worship-shell .worship-music-categories{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:19px 0 12px;white-space:nowrap}
+.worship-shell .worship-music-categories a{display:inline-flex;align-items:center;gap:9px;min-height:38px;border-radius:20px;padding:8px 14px;font-size:13px;font-weight:750;background:var(--card);border:1px solid var(--border);color:var(--muted)}
+.worship-shell .worship-music-categories a.active{background:var(--gold-soft);border-color:var(--gold);color:var(--gold)}
+.worship-shell .worship-music-categories a span{font-size:11px;opacity:.7}
+.worship-shell .worship-music-stats{margin:7px 0 15px;padding:10px 0}
+.worship-shell .worship-music-stats>summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--muted);font-size:12px;font-weight:650}
+.worship-shell .worship-music-stats>summary::-webkit-details-marker{display:none}
+.worship-shell .worship-music-stats>.grid{margin-top:15px}
+.worship-shell .worship-music-stats>.button-row{margin-top:12px}
+.worship-shell .worship-music-results-heading{margin-top:22px}
+.worship-shell .worship-song-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.worship-shell .worship-song-card{background:var(--card);border:1px solid var(--border);border-radius:14px;min-width:0;overflow:hidden;box-shadow:0 4px 16px rgba(31,40,100,.025)}
+.worship-shell .worship-song-card[open]{grid-column:span 2;border-color:color-mix(in srgb,var(--gold) 38%,var(--border));box-shadow:0 7px 28px rgba(31,40,100,.055)}
+.worship-shell .worship-song-card>summary{list-style:none;display:flex;align-items:center;gap:14px;cursor:pointer;padding:15px;min-height:104px}
+.worship-shell .worship-song-card>summary::-webkit-details-marker{display:none}
+.worship-shell .worship-song-card>summary:hover{background:var(--gold-soft)}
+.worship-shell .worship-song-card>summary:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+.worship-shell .worship-song-cover{display:grid;place-items:center;flex:0 0 74px;width:74px;height:74px;border-radius:11px;color:#d9dcff;background:linear-gradient(148deg,#25296d 0%,#595ab4 58%,#9997d9 100%)}
+.worship-shell .worship-song-card:nth-child(4n+2) .worship-song-cover{background:linear-gradient(145deg,#334b62,#468a9c,#91c6c3);color:#eafaff}
+.worship-shell .worship-song-card:nth-child(4n+3) .worship-song-cover{background:linear-gradient(145deg,#704459,#c0848b,#e5b3a5);color:#fff3ee}
+.worship-shell .worship-song-card:nth-child(4n+4) .worship-song-cover{background:linear-gradient(145deg,#5b4b83,#a181bd,#dbb4d8);color:#fff5ff}
+.worship-shell .worship-song-card-body{display:flex;flex-direction:column;justify-content:center;gap:5px;flex:1;min-width:0}
+.worship-shell .worship-song-name{font-size:16px;line-height:1.3;letter-spacing:-.025em;color:var(--text)}
+.worship-shell .worship-song-artist{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.worship-shell .worship-song-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px}
+.worship-shell .worship-song-meta>span{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border-radius:5px;font-size:10px;padding:4px 6px;color:var(--muted)}
+.worship-shell .worship-song-chevron{color:var(--muted);flex-shrink:0;transition:transform .15s ease}
+.worship-shell .worship-song-card[open] .worship-song-chevron{transform:rotate(180deg)}
+.worship-shell .worship-song-expanded{border-top:1px solid var(--border);padding:16px 21px 23px}
+.worship-shell .worship-song-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.worship-shell .worship-song-actions .button{display:inline-flex;align-items:center;gap:7px}
+.worship-shell .worship-song-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.worship-shell .worship-song-detail-grid>.card{background:var(--bg);box-shadow:none}
+.worship-shell #add-song{scroll-margin-top:24px}
+@media(max-width:980px){.worship-shell .worship-song-grid{grid-template-columns:1fr}.worship-shell .worship-song-card[open]{grid-column:auto}}
+@media(max-width:720px){
+.worship-shell .worship-music-search{padding:10px}
+.worship-shell .worship-music-search-query{flex-basis:100%}
+.worship-shell .worship-music-filter-grid{grid-template-columns:1fr}
+.worship-shell .worship-song-card>summary{min-height:95px;gap:10px;padding:11px}
+.worship-shell .worship-song-cover{flex-basis:63px;width:63px;height:63px}
+.worship-shell .worship-song-name{font-size:14px}
+.worship-shell .worship-song-expanded{padding:13px}
+.worship-shell .worship-song-detail-grid{grid-template-columns:1fr}
+}
