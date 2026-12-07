@@ -28,7 +28,7 @@ export default async function WorshipRepertoirePage({
   const canManage=canLead&&!memberMode;
 
   if(!canRead){
-    return <AppShell title="Repertório" active="/worship" email={ctx.email} variant={memberMode?"worship-member":"worship-leader"} showRoleSwitcher={canLead} currentWorshipView={memberMode?"member":"manager"} isGeneralAdmin={ctx.isAdmin}>
+    return <AppShell title="Repertório" active="/worship/repertoire" email={ctx.email} variant={memberMode?"worship-member":"worship-leader"} showRoleSwitcher={canLead} currentWorshipView={memberMode?"member":"manager"} isGeneralAdmin={ctx.isAdmin}>
       <section className="hero-card">
         <p className="eyebrow">REVIVER WORSHIP</p>
         <h2>Repertório reservado ao Ministério de Louvor</h2>
