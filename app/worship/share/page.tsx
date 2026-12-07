@@ -25,7 +25,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
   const {data:membership}=network?await ctx.supabase.from("network_memberships").select("id,role,status").eq("network_id",network.id).eq("user_id",ctx.userId).maybeSingle():{data:null as any};
   const canRead=ctx.isAdmin||membership?.status==="active";
   const canLead=ctx.isAdmin||(membership?.status==="active"&&membership?.role==="leader");
-  if(!canRead)return <AppShell title="Comunicação" active="/worship" email={ctx.email}><section className="hero-card"><h2>Acesso ao Louvor necessário.</h2><Link className="button" href="/worship">Voltar</Link></section></AppShell>;
+  if(!canRead)return <AppShell title="Comunicação" active="/worship/share" email={ctx.email}><section className="hero-card"><h2>Acesso ao Louvor necessário.</h2><Link className="button" href="/worship">Voltar</Link></section></AppShell>;
 
   const {data:myProfile}=membership?.id?await ctx.supabase.from("worship_member_profiles").select("communication_opt_in,communication_preference").eq("membership_id",membership.id).maybeSingle():{data:null as any};
   const {data:schedules}=await ctx.supabase.from("worship_schedules").select("id,title,starts_at,call_time,group_code,location,status,publication_state").gte("starts_at",new Date().toISOString()).neq("status","cancelled").order("starts_at").limit(20);
