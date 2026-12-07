@@ -32,6 +32,10 @@ assertHas(home,'href={"/worship/calendar?schedule="+encodeURIComponent(schedule.
 assertHas(home,'não atualizam automaticamente',"Calendar import is clearly described as non-synchronising");
 assertHas(home,'Tom de referência {referenceKey}',"Song reference key is separate");
 assertHas(home,'Tom neste culto {selectedKey}',"Service-specific song key is separate");
+assertHas(home,'Panorama de escalas por função',"Leader has cross-service date-by-role panorama");
+assertHas(home,'roleOptions.map(([id])=>{',"Leader matrix evaluates each role");
+assertHas(home,'Sem atribuição',"Unassigned roles are described without assuming vacancies");
+assertHas(home,'worshipResponseStatus(responseByAssignment.get(member.id)?.response_status)',"Leader matrix derives response status per role");
 assertHas(home,'myRoles.map(assignment =>',"Members can respond for each role");
 assertHas(wizard,'.lte("starts_on", date).gte("ends_on", date)',"Participant conflicts include the first and last days of a blackout period");
 assertHas(share,'officialPublished&&<CopyTextButton text={groupShareMessage}',"Sharing the group summary is gated on publication");
