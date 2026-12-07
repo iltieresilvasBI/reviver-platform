@@ -44,9 +44,9 @@ export default async function WorshipTeamPage({searchParams}:{
     {qs.message&&<div className="notice" role="status">{qs.message}</div>}
     {(dirError||profileError||backupError)&&<div className="notice warn">Alguns dados da equipa não puderam ser carregados. Confirma as permissões e tenta novamente.</div>}
     <section className="hero-card">
-      <p className="eyebrow">GESTÃO · MINISTÉRIO DE LOUVOR</p>
-      <h2>Uma equipa, quatro grupos e backups por função.</h2>
-      <p>Adiciona uma conta existente, escolhe o grupo A/B/C/D e assinala o que cada pessoa pode fazer. Em seguida, atribui backups com a mesma função.</p>
+      <p className="eyebrow">PESSOAS E FUNÇÕES</p>
+      <h2>A tua equipa, organizada.</h2>
+      <p>Consulta os grupos, edita as funções de cada pessoa e define quem pode substituir quem.</p>
       <div className="button-row" style={{marginTop:16}}>
         <a className="button primary" href="#add-member">+ Adicionar integrante</a>
         <a className="button" href="#members">Organizar grupos e funções</a>
@@ -54,9 +54,10 @@ export default async function WorshipTeamPage({searchParams}:{
       </div>
     </section>
 
+    <nav className="worship-tabs" aria-label="Secções do ministério"><Link href="/worship">Escalas</Link><Link href="/worship/team" aria-current="page">Integrantes</Link><Link href="/worship/rotacao">Grupos</Link><Link href="/worship/repertoire">Repertório</Link></nav>
     <section aria-label="Grupos vocais" style={{marginTop:22}}>
       <div className="section-title"><h2>Grupos</h2><span className="muted small">{active.length} integrantes ativos</span></div>
-      <div className="grid grid-5">
+      <div className="grid grid-5 worship-group-filter">
         <Link href="/worship/team" className={selectedGroup?"card metric":"card metric worship-focused"}><span>Todos</span><strong>{active.length}</strong></Link>
         {groups.map(g=><Link className={selectedGroup===g?"card metric worship-focused":"card metric"} href={"/worship/team?group="+g+"#members"} key={g}><span>Grupo {g}</span><strong>{countFor(g)}</strong></Link>)}
       </div>
@@ -66,7 +67,7 @@ export default async function WorshipTeamPage({searchParams}:{
     {pending.length>0&&<section style={{marginTop:24}}>
       <div className="section-title"><h2>Pedidos de acesso</h2></div>
       <div className="list">{pending.map((m:any)=><article className="card list-row" key={m.membership_id}>
-        <strong>{m.display_name||m.email}</strong>
+        <div className="worship-person-summary"><span className="worship-avatar" aria-hidden="true">?</span><strong>{m.display_name||m.email}</strong></div>
         <div className="button-row">
           <form action={decideWorship}><input type="hidden" name="membershipId" value={m.membership_id}/><input type="hidden" name="decision" value="approve"/><SubmitButton className="button primary" pendingText="A aprovar…">Aprovar</SubmitButton></form>
           <form action={decideWorship}><input type="hidden" name="membershipId" value={m.membership_id}/><input type="hidden" name="decision" value="reject"/><SubmitButton className="button" pendingText="A rejeitar…">Recusar</SubmitButton></form>
@@ -97,9 +98,11 @@ export default async function WorshipTeamPage({searchParams}:{
           const profile=profileById.get(member.membership_id) as any;
           const memberRoles=(profile?.roles??[]) as string[];
           const memberBackups=(backups??[]).filter((b:any)=>b.primary_membership_id===member.membership_id);
-          return <details className="card" key={member.membership_id}>
+          const memberName=String(member.display_name||member.email||"Membro");
+          const initials=memberName.trim().split(/\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
+          return <details className="card worship-person-card" key={member.membership_id}>
             <summary style={{cursor:"pointer",padding:"6px 0"}}>
-              <div><strong>{member.display_name||member.email}</strong><p className="muted small">Grupo {profile?.group_code??"—"} · {memberRoles.length?memberRoles.map(labelRole).join(", "):"Sem função"} · {memberBackups.length} backup{memberBackups.length===1?"":"s"}</p></div>
+              <div className="worship-person-summary"><span className="worship-avatar" aria-hidden="true">{initials}</span><div><strong>{memberName}</strong><div className="worship-person-tags"><span className="pill gold">Grupo {profile?.group_code??"—"}</span><span className="muted small">{memberRoles.length?memberRoles.map(labelRole).join(" · "):"Funções por definir"}</span><span className="muted small">· {memberBackups.length} backups</span></div></div></div>
             </summary>
             <form action={saveTeamMember} className="form-grid" style={{marginTop:16}}>
               <input type="hidden" name="membershipId" value={member.membership_id}/>
