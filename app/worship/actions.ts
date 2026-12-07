@@ -44,14 +44,21 @@ export async function createWorshipMember(formData:FormData){
   }
   revalidatePath("/worship/team");
   revalidatePath("/worship");
-  redirect("/worship/team?message="+encodeURIComponent("Membro criado e ativado no Ministério de Louvor."));
+  redirect("/worship/team?message="+encodeURIComponent("Integrante adicionado com sucesso.")+"#members");
 }
 export async function decideWorship(formData:FormData){
-  const supabase=await createClient();
-  const id=String(formData.get("membershipId")??""); const decision=String(formData.get("decision")??"");
-  const {error}=await supabase.rpc("decide_worship_membership",{p_membership_id:id,p_decision:decision});
-  if(error) redirect("/worship?message="+encodeURIComponent(error.message));
+  const ctx=await getAccessContext();
+  if(!ctx.isAdmin&&!ctx.isWorshipLeader)
+    redirect("/worship?message="+encodeURIComponent("Apenas líderes podem avaliar pedidos de acesso."));
+  const id=String(formData.get("membershipId")??"");
+  const decision=String(formData.get("decision")??"");
+  if(!id||!["approve","reject"].includes(decision))
+    redirect("/worship/team?message="+encodeURIComponent("Pedido ou decisão inválidos."));
+  const {error}=await ctx.supabase.rpc("decide_worship_membership",{p_membership_id:id,p_decision:decision});
+  if(error) redirect("/worship/team?message="+encodeURIComponent(error.message));
+  revalidatePath("/worship/team");
   revalidatePath("/worship");
+  redirect("/worship/team?message="+encodeURIComponent(decision==="approve"?"Integrante aprovado.":"Pedido recusado."));
 }
 export async function createWorshipItem(formData:FormData){
   const supabase=await createClient(); const {data}=await supabase.auth.getClaims(); const uid=data?.claims?.sub;
