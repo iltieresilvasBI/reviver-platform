@@ -257,7 +257,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
                           :<div>
                             <strong>{assigned.length} atribuído{assigned.length===1?"":"s"}</strong>
                             {schedule.publication_state==="published"&&pending>0&&<div className="muted small">{pending} pendente{pending===1?"":"s"}</div>}
-                            {schedule.publication_state==="published"&&declined>0&&<div className="muted small">{declined} indisponível{declined===1?"":"eis"}</div>}
+                            {schedule.publication_state==="published"&&declined>0&&<div className="muted small">{declined} {declined===1?"indisponível":"indisponíveis"}</div>}
                           </div>}
                       </td>;
                     })}
