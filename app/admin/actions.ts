@@ -5,8 +5,12 @@ import { createClient } from "@/lib/supabase/server";
 
 export async function setGlobalRole(formData:FormData){
   const supabase=await createClient();
-  const email=String(formData.get("email")??"");
+  const {data:auth}=await supabase.auth.getClaims();
+  if(String(auth?.claims?.sub??"")!=="37f2f074-89d1-4bac-a7c1-3ec0c71757d0")
+    redirect("/admin/utilizadores?message="+encodeURIComponent("Só o Administrador Geral titular pode gerir este acesso."));
+  const email=String(formData.get("email")??"").trim();
   const role=String(formData.get("role")??"user");
+  if(role!=="admin"&&role!=="user") redirect("/admin/utilizadores?message="+encodeURIComponent("Papel inválido."));
   const {error}=await supabase.rpc("set_global_role_by_email",{p_email:email,p_role:role});
   if(error) redirect("/admin/utilizadores?message="+encodeURIComponent(error.message));
   revalidatePath("/admin"); revalidatePath("/admin/utilizadores"); redirect("/admin/utilizadores?message="+encodeURIComponent("Papel global atualizado."));
