@@ -96,7 +96,7 @@ export default async function WorshipTeamPage({searchParams}:{
             const person=entry.ministry_people as any;
             const manager=(entry.roles??[]).includes("gestor_louvor");
             const name=String(person.full_name||person.email||"Integrante");
-            const initials=name.trim().split(/\\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
+            const initials=name.trim().split(/\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
             return <article className="card list-row" key={entry.person_id}>
               <div className="worship-person-summary">
                 <span className="worship-avatar" aria-hidden="true">{initials}</span>
