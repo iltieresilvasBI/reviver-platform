@@ -168,12 +168,12 @@ export default async function WorshipRepertoirePage({
       })}</div>
     </>}
 
-    <div className="section-title"><div><p className="eyebrow">BIBLIOTECA</p><h2>{selectedTheme?"Músicas: "+selectedTheme:"Todas as músicas"}</h2></div><span className="muted small">{filtered.length} resultado{filtered.length===1?"":"s"}</span></div>
+    <div id="song-catalog" className="section-title"><div><p className="eyebrow">BIBLIOTECA</p><h2>{selectedTheme?"Músicas: "+selectedTheme:"Todas as músicas"}</h2></div><span className="muted small">{filtered.length} resultado{filtered.length===1?"":"s"}</span></div>
     <div className="list">{filtered.length===0?<div className="empty">Nenhuma música encontrada.</div>:filtered.map((song:any)=>{
       const usage=usageBySong.get(song.id);
       const themes=Array.isArray(song.themes)?song.themes:[];
       const serviceTypes=Array.isArray(song.service_types)?song.service_types:[];
-      return <details className="card" key={song.id} open={qs.edit===song.id?true:undefined}>
+      return <details className="card" key={song.id} id={"song-"+song.id} open={qs.edit===song.id?true:undefined}>
         <summary style={{cursor:"pointer"}}>
           <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
             <div><div className="button-row">{serviceTypes.map((type:string)=><span className="pill" key={"service-"+type}>{type}</span>)}{themes.map((theme:string)=><span className="pill gold" key={theme}>{theme}</span>)}{song.public_visible&&<span className="pill ok">pública</span>}</div><h3 style={{margin:"10px 0 4px"}}>{song.title}</h3><span className="muted small">{song.artist||"Artista não informado"}{song.version_name?" · "+song.version_name:""}{song.recommended_key?" · tom "+song.recommended_key:song.default_key?" · tom "+song.default_key:""}{song.bpm?" · "+song.bpm+" BPM":""}</span></div>
