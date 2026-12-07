@@ -42,7 +42,8 @@ export async function saveTeamMember(formData:FormData){
   if(error) returnWith("Não foi possível guardar: "+error.message,formData);
   revalidatePath("/worship/team");
   revalidatePath("/worship/schedules/new");
-  returnWith("Integrante atualizado.",formData);
+  const groupSuffix=groups.includes(groupCode)?"&group="+groupCode:"";
+  redirect("/worship/team?message="+encodeURIComponent("Integrante atualizado.")+"&member="+encodeURIComponent(membershipId)+groupSuffix+"#members");
 }
 
 export async function addManualBackup(formData:FormData){
@@ -83,9 +84,9 @@ export async function removeManualBackup(formData:FormData){
   const backupId=String(formData.get("backupMembershipId")??"");
   const role=String(formData.get("role")??"");
   if(!primaryId||!backupId||!roles.includes(role as typeof roles[number])) returnWith("Backup inválido.",formData);
-  const {error}=await supabase.from("worship_member_backup_pool").delete()
-    .eq("primary_membership_id",primaryId).eq("backup_membership_id",backupId).eq("role",role);
-  if(error) returnWith("Não foi possível remover backup: "+error.message,formData);
+  const {data:removed,error}=await supabase.from("worship_member_backup_pool").delete()
+    .eq("primary_membership_id",primaryId).eq("backup_membership_id",backupId).eq("role",role).select("primary_membership_id");
+  if(error||!removed?.length) returnWith("Não foi possível remover backup: "+(error?.message??"Registo não encontrado ou sem permissão."),formData);
   revalidatePath("/worship/team");
   revalidatePath("/worship/substitutions");
   returnWith("Backup removido.",formData);
