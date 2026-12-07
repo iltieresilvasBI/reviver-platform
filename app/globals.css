@@ -338,3 +338,19 @@ body[data-worship-theme="dark"] .worship-shell .worship-avatar{background:#3a426
 .worship-role-switch a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .worship-admin-identity{display:flex;gap:8px;align-items:center;margin:0 12px 13px;padding:10px 12px;border-radius:10px;background:var(--gold-soft);color:var(--gold);font-size:12px;font-weight:750}
 @media(max-width:720px){.worship-header-actions{width:100%;justify-content:space-between}.worship-shell .page-header{flex-wrap:wrap}.worship-role-switch a{padding:7px 10px}}
+
+
+/* Navigation clarity: a single mode switch at each breakpoint and visible anchor focus. */
+@media(min-width:721px){
+  .worship-shell .worship-header-actions>.worship-role-switch{display:none}
+}
+@media(max-width:720px){
+  .worship-shell .worship-sidebar-switch{display:none}
+}
+.worship-shell .worship-sidebar-switch{margin:0 10px 15px}
+.worship-shell #add-member,.worship-shell #members,.worship-shell #song-catalog,
+.worship-shell [id^="song-"],.worship-shell #request-change,.worship-shell #backup-offers{
+  scroll-margin-top:24px;
+}
+.worship-shell .notice[role="status"]{border-left:3px solid var(--ok)}
+.worship-shell .nav-item:focus-visible,.worship-shell .button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
