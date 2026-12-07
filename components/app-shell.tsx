@@ -36,7 +36,7 @@ export function AppShell({title,eyebrow="REVIVER PLATFORM",active,email,variant=
   const visibleNav=variant==="worship-member"?worshipMemberNav:variant==="worship-leader"?worshipLeaderNav:nav;
   const isWorship=variant!=="default";
   const navEntries=isWorship?(variant==="worship-leader"?[
-    ["Escalas","/worship"],["Nova escala","/worship/schedules/new"],["Equipa e grupos","/worship/team"],["Repertório","/worship/repertoire"],["Trocas","/worship/substitutions"],["Comunicação","/worship/share"],["Rotação","/worship/rotacao"],["Relatórios","/worship/reports"]
+    ["Escalas","/worship"],["Nova escala","/worship/schedules/new"],["Equipa e grupos","/worship/team"],["Repertório","/worship/repertoire"],["Trocas","/worship/substitutions"],["Rotação","/worship/rotacao"]
   ]:[["Minhas escalas","/worship?view=mine"],["Repertório","/worship/repertoire?view=mine"],["Pedir troca","/worship/substitutions?view=mine"]]):visibleNav;
   const canSwitch=showRoleSwitcher&&isWorship;
   const memberLinks=variant==="worship-member";
