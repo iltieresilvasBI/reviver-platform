@@ -13,7 +13,7 @@ function normalise(value:string){
 
 export default async function WorshipRepertoirePage({
   searchParams,
-}:{searchParams:Promise<{theme?:string;serviceType?:string;q?:string;sort?:string;message?:string;view?:string}>}){
+}:{searchParams:Promise<{theme?:string;serviceType?:string;q?:string;sort?:string;message?:string;view?:string;edit?:string}>}){
   const qs=await searchParams;
   const ctx=await getAccessContext();
 
@@ -25,6 +25,7 @@ export default async function WorshipRepertoirePage({
   const canRead=ctx.isAdmin||membership?.status==="active";
   const canLead=ctx.isAdmin||(membership?.status==="active"&&membership?.role==="leader");
   const memberMode=!canLead||qs.view==="mine";
+  const canManage=canLead&&!memberMode;
 
   if(!canRead){
     return <AppShell title="Repertório" active="/worship" email={ctx.email} variant={memberMode?"worship-member":"worship-leader"} showRoleSwitcher={canLead} currentWorshipView={memberMode?"member":"manager"} isGeneralAdmin={ctx.isAdmin}>
@@ -113,7 +114,7 @@ export default async function WorshipRepertoirePage({
   return <AppShell title="Repertório Inteligente" active="/worship/repertoire" email={ctx.email} variant={memberMode?"worship-member":"worship-leader"} showRoleSwitcher={canLead} currentWorshipView={memberMode?"member":"manager"} isGeneralAdmin={ctx.isAdmin}>
     {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
     {(songsError||usageError||themesError)&&<div className="notice warn" style={{marginBottom:16}}>Alguns dados do repertório não puderam ser carregados.</div>}
-    {canLead&&unclassifiedSongs.length>0&&<div className="notice warn" style={{marginBottom:16}}>
+    {canManage&&unclassifiedSongs.length>0&&<div className="notice warn" style={{marginBottom:16}}>
       <strong>{unclassifiedSongs.length} música{unclassifiedSongs.length===1?"":"s"} sem tipo de culto.</strong>{" "}
       Não aparecerá{unclassifiedSongs.length===1?"":"ão"} no wizard até ser{unclassifiedSongs.length===1?"":"em"} classificada{unclassifiedSongs.length===1?"":"s"}.
       <div className="button-row" style={{marginTop:10}}>{unclassifiedSongs.slice(0,6).map((song:any)=><Link className="button" href={"/worship/repertoire?q="+encodeURIComponent(song.title)} key={song.id}>Classificar {song.title}</Link>)}</div>
@@ -121,8 +122,8 @@ export default async function WorshipRepertoirePage({
 
     <div className="button-row" style={{marginBottom:18}}>
       <Link className="button" href="/worship">← Ministério de Louvor</Link>
-      {canLead&&<Link className="button" href="/worship/reports">Relatórios</Link>}
-      {canLead&&<Link className="button" href="/worship/themes">Gerir temas</Link>}
+      {canManage&&<Link className="button" href="/worship/reports">Relatórios</Link>}
+      {canManage&&<Link className="button" href="/worship/themes">Gerir temas</Link>}
       <Link className="button" href="/worship/rotacao">Rotação A/B/C/D</Link>
     </div>
 
@@ -172,7 +173,7 @@ export default async function WorshipRepertoirePage({
       const usage=usageBySong.get(song.id);
       const themes=Array.isArray(song.themes)?song.themes:[];
       const serviceTypes=Array.isArray(song.service_types)?song.service_types:[];
-      return <details className="card" key={song.id}>
+      return <details className="card" key={song.id} open={qs.edit===song.id?true:undefined}>
         <summary style={{cursor:"pointer"}}>
           <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
             <div><div className="button-row">{serviceTypes.map((type:string)=><span className="pill" key={"service-"+type}>{type}</span>)}{themes.map((theme:string)=><span className="pill gold" key={theme}>{theme}</span>)}{song.public_visible&&<span className="pill ok">pública</span>}</div><h3 style={{margin:"10px 0 4px"}}>{song.title}</h3><span className="muted small">{song.artist||"Artista não informado"}{song.version_name?" · "+song.version_name:""}{song.recommended_key?" · tom "+song.recommended_key:song.default_key?" · tom "+song.default_key:""}{song.bpm?" · "+song.bpm+" BPM":""}</span></div>
@@ -185,7 +186,7 @@ export default async function WorshipRepertoirePage({
           <div className="card"><p className="eyebrow">RECURSOS</p><div className="button-row">{song.youtube_url&&<a className="button" href={song.youtube_url} target="_blank" rel="noreferrer">YouTube</a>}{song.spotify_url&&<a className="button" href={song.spotify_url} target="_blank" rel="noreferrer">Spotify</a>}{song.apple_music_url&&<a className="button" href={song.apple_music_url} target="_blank" rel="noreferrer">Apple Music</a>}{song.deezer_url&&<a className="button" href={song.deezer_url} target="_blank" rel="noreferrer">Deezer</a>}{song.chord_url&&<a className="button" href={song.chord_url} target="_blank" rel="noreferrer">Cifra</a>}{song.lyrics_url&&<a className="button" href={song.lyrics_url} target="_blank" rel="noreferrer">Letra</a>}</div></div>
         </div>
 
-        {canLead&&<>
+        {canManage&&<>
           <div className="button-row" style={{marginTop:14}}>
             <form action={setWorshipSongVisibility}><input type="hidden" name="songId" value={song.id}/><input type="hidden" name="publicVisible" value={song.public_visible?"false":"true"}/><button className="button">{song.public_visible?"Retirar da área pública":"Tornar pública"}</button></form>
             <form action={archiveWorshipSong}><input type="hidden" name="songId" value={song.id}/><input type="hidden" name="archived" value="true"/><button className="button danger">Arquivar</button></form>
@@ -206,7 +207,7 @@ export default async function WorshipRepertoirePage({
       </details>;
     })}</div>
 
-    {canLead&&<>
+    {canManage&&<>
       <div className="section-title"><div><p className="eyebrow">CATÁLOGO</p><h2>Adicionar música</h2></div></div>
       <form action={createWorshipSong} className="card form-grid">
         <SongAutoFillFields/>
