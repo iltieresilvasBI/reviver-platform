@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { clearPortalSession, createClient } from "@/lib/supabase/server";
 
 export async function updatePassword(formData:FormData){
   const password=String(formData.get("password")??"");
@@ -13,5 +13,6 @@ export async function updatePassword(formData:FormData){
   const {error}=await supabase.auth.updateUser({password});
   if(error) redirect("/auth/update-password?message="+encodeURIComponent("Não foi possível atualizar a password."));
   await supabase.auth.signOut();
+  await clearPortalSession();
   redirect("/login?message="+encodeURIComponent("Password atualizada. Inicia sessão com a nova password."));
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, setRememberSession } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -10,10 +10,11 @@ export async function GET(request: Request) {
     : "/dashboard";
 
   if (code) {
-    const supabase = await createClient();
+    const supabase = await createClient(null);
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
+      await setRememberSession(null);
       return NextResponse.redirect(new URL(next, url.origin));
     }
   }

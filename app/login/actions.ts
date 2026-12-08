@@ -2,14 +2,12 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { safeLoginNext } from "@/lib/auth";
+import { createClient, setRememberSession } from "@/lib/supabase/server";
+import { rememberSessionUntil } from "@/lib/supabase/session-cookies";
 
 const PROD_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://reviver-platform.iltieresilvas.workers.dev";
 
-function safeNext(value:FormDataEntryValue|null){
-  const next=String(value??"");
-  return next.startsWith("/")&&!next.startsWith("//")?next:"/dashboard";
-}
 function safeMessage(message:string,next="/dashboard"){return `/login?message=${encodeURIComponent(message)}&next=${encodeURIComponent(next)}`}
 
 async function getAppOrigin(){
@@ -35,21 +33,23 @@ function friendlyAuthError(error:{code?:string;message?:string}){
 }
 
 export async function login(formData:FormData){
-  const supabase=await createClient();
+  const rememberUntil=formData.get("remember")==="1"?rememberSessionUntil():null;
+  const supabase=await createClient(rememberUntil);
   const email=String(formData.get("email")??"").trim();
   const password=String(formData.get("password")??"");
-  const next=safeNext(formData.get("next"));
+  const next=safeLoginNext(formData.get("next"));
   const {error}=await supabase.auth.signInWithPassword({email,password});
   if(error) redirect(safeMessage(friendlyAuthError(error),next));
+  await setRememberSession(rememberUntil);
   redirect(next);
 }
 
 export async function signup(formData:FormData){
-  const supabase=await createClient();
+  const supabase=await createClient(null);
   const email=String(formData.get("email")??"").trim();
   const password=String(formData.get("password")??"");
   const confirmPassword=String(formData.get("confirm_password")??"");
-  const next=safeNext(formData.get("next"));
+  const next=safeLoginNext(formData.get("next"));
   if(password.length<8) redirect(safeMessage("A password deve ter pelo menos 8 caracteres.",next));
   if(password!==confirmPassword) redirect(safeMessage("As passwords não coincidem.",next));
   const origin=await getAppOrigin();
@@ -58,7 +58,10 @@ export async function signup(formData:FormData){
     options:{emailRedirectTo:`${origin}/auth/callback?next=${encodeURIComponent(next)}`}
   });
   if(error) redirect(safeMessage(friendlyAuthError(error),next));
-  if(data.session) redirect(next);
+  if(data.session){
+    await setRememberSession(null);
+    redirect(next);
+  }
   redirect(safeMessage("Conta criada. Confirma o email recebido e depois inicia sessão.",next));
 }
 

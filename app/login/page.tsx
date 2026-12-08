@@ -1,8 +1,16 @@
+import {redirect} from "next/navigation";
+import {safeLoginNext} from "@/lib/auth";
+import {createClient} from "@/lib/supabase/server";
 import {LoginForm} from "./login-form";
 
 export default async function LoginPage({searchParams}:{searchParams:Promise<{message?:string;next?:string}>}){
   const {message,next}=await searchParams;
-  const safeNext=next?.startsWith("/")&&!next.startsWith("//")?next:"/dashboard";
+  const safeNext=safeLoginNext(next);
+  if(!message){
+    const supabase=await createClient();
+    const {data}=await supabase.auth.getClaims();
+    if(data?.claims?.sub) redirect(safeNext);
+  }
   return <main className="auth-page">
     <section className="auth-card">
       <div className="auth-brand"><img src="/images/reviver-gold.svg" alt="Igreja Reviver"/><div><p className="eyebrow">REVIVER DIGITAL</p><h1>Uma conta. Toda a Reviver.</h1></div></div>

@@ -1,6 +1,21 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
+export function safeLoginNext(value: unknown) {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return "/dashboard";
+  try {
+    const origin = "https://reviver.invalid";
+    const destination = new URL(value, origin);
+    const pathname = decodeURIComponent(destination.pathname);
+    if (destination.origin === origin && !pathname.startsWith("//") && pathname.replace(/\/+$/, "") !== "/login") {
+      return destination.pathname + destination.search + destination.hash;
+    }
+  } catch {
+    // Invalid destinations use the portal home.
+  }
+  return "/dashboard";
+}
+
 export async function requireUser() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
