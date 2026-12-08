@@ -81,3 +81,45 @@ assert.deepEqual(worshipSongResources({
   {label:"YouTube",href:"https://example.test/video"},
 ]);
 console.log("PASS: Louvor flow contracts, Lisbon time and song links. No data created and no WhatsApp messages sent.");
+
+function asModule(path,replacements={}){
+  const {outputText}=ts.transpileModule(source(path),{
+    compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022},
+  });
+  const code=Object.entries(replacements).reduce((text,[from,to])=>text.replace(from,to),outputText);
+  return "data:text/javascript;base64,"+Buffer.from(code).toString("base64");
+}
+
+const roles=asModule("lib/worship-roles.ts");
+const {vocalRole,worshipRoleLabel}=await import(roles);
+const {suggestVocalGroups,vocalFormationChanges,nextFormationSeed,suggestBandGroups,bandFormationSignature}=await import(
+  asModule("lib/worship-groups.ts",{"./worship-roles":roles})
+);
+
+assert.equal(vocalRole(["cantor_principal","ministro"]),"ministro");
+assert.equal(worshipRoleLabel("ministro"),"Ministro");
+const groups=["A","B","C","D"].map(code=>({code,name:"Grupo "+code}));
+const singers=Array.from({length:9},(_,i)=>({
+  identity:"vocal-"+i,display_name:"Vocal "+i,
+  group_code:i===0?"A":null,roles:[i<4?"ministro":"backing_vocal"],
+}));
+const proposals=(seed,all=false)=>vocalFormationChanges(suggestVocalGroups(groups,singers,seed,all));
+const initial=proposals(0);
+const next=nextFormationSeed(0,JSON.stringify(initial),candidate=>JSON.stringify(proposals(candidate)));
+assert.notEqual(next,null);
+assert.notDeepEqual(initial,proposals(next));
+assert.equal(initial.some(item=>item.identity==="vocal-0"),false);
+assert.ok(proposals(0,true).every(item=>item.previous_group===null||item.previous_group==="A"));
+assert.equal(suggestVocalGroups(groups,singers,0).every(team=>team.people.filter(p=>p.role==="ministro").length===1),true);
+assert.equal(nextFormationSeed(0,"same",()=> "same"),null);
+
+const artists=Array.from({length:10},(_,i)=>({
+  identity:"band-"+i,display_name:"Instrumentista "+i,group_code:null,roles:i<5?["baixo","bateria"]:["teclado","guitarra","violao"],
+}));
+const bands=suggestBandGroups(artists,4);
+const nextBands=nextFormationSeed(0,bandFormationSignature(bands),seed=>bandFormationSignature(suggestBandGroups(artists,4,seed)));
+assert.notEqual(nextBands,null);
+assert.equal(bands.length,4);
+assert.ok(bands.every(({lineup,missing})=>lineup.length===5&&missing.length===0&&new Set(lineup.map(p=>p.person.identity)).size===5));
+assert.deepEqual(suggestBandGroups([...artists].reverse(),4,7),suggestBandGroups(artists,4,7));
+console.log("PASS: interchangeable vocal and band previews, balanced ministers, stable saves and no duplicate band positions.");

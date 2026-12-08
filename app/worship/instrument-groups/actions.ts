@@ -11,7 +11,7 @@ async function leader(){
  if(!ctx.isAdmin&&!ctx.isWorshipLeader) back("Acesso reservado à liderança.");
  return ctx.supabase;
 }
-import {bandInstruments,suggestBandGroups} from "@/lib/worship-groups";
+import {bandInstruments,formationSeed,suggestBandGroups} from "@/lib/worship-groups";
 const instruments=Object.keys(bandInstruments);
 export async function createInstrumentGroup(form:FormData){
  const supabase=await leader();
@@ -55,12 +55,12 @@ export async function removeInstrumentGroupMember(form:FormData){
  const supabase=await leader();
  const groupId=String(form.get("groupId")??"");
  const membershipId=String(form.get("membershipId")??"");
- const instrument=String(form.get("instrument")??"");
- if(!instruments.includes(instrument)) back("Instrumento inválido.");
- const {error}=membershipId.startsWith("person:")
-  ?await supabase.from("worship_instrument_group_people").delete().eq("group_id",groupId).eq("person_id",membershipId.slice(7)).eq("instrument",instrument)
-  :await supabase.from("worship_instrument_group_members").delete().eq("group_id",groupId).eq("membership_id",membershipId).eq("instrument",instrument);
- if(error) back("Não foi possível retirar: "+error.message);
+ if(!membershipId||!groupId) back("Seleciona um integrante e uma banda válidos.",groupId);
+ const {error,count}=membershipId.startsWith("person:")
+  ?await supabase.from("worship_instrument_group_people").delete({count:"exact"}).eq("group_id",groupId).eq("person_id",membershipId.slice(7))
+  :await supabase.from("worship_instrument_group_members").delete({count:"exact"}).eq("group_id",groupId).eq("membership_id",membershipId);
+ if(error) back("Não foi possível retirar: "+error.message,groupId);
+ if(!count) back("A composição da banda mudou. Confirma a lista atual.",groupId);
  revalidatePath("/worship/instrument-groups");
  revalidatePath("/worship/schedules/new");
  back("Instrumentista retirado do grupo.",groupId);
@@ -73,7 +73,7 @@ export async function saveBandFormation(form:FormData){
  if(name.length<2||name.length>80||!Number.isInteger(index)||index<0||index>=4) back("Indica um nome e uma proposta válidos.");
  const {data:people,error}=await supabase.from("worship_backup_roster").select("identity,display_name,group_code,roles").order("display_name");
  if(error) back(error.message);
- const suggestion=suggestBandGroups(people??[],4)[index];
+ const suggestion=suggestBandGroups(people??[],4,formationSeed(form.get("seed")))[index];
  const formation=suggestion?.lineup.map(({person,instrument})=>({identity:person.identity,instrument}));
  if(!formation||JSON.stringify(formation)!==form.get("formation")) back("A equipa mudou. Volta a gerar as combinações.");
  const {data,error:saveError}=await supabase.rpc("save_worship_band_formation",{p_name:name,p_formation:formation});

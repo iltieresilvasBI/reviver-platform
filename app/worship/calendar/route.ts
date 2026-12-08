@@ -1,3 +1,4 @@
+import {worshipRoleLabel} from "@/lib/worship-roles";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -75,7 +76,7 @@ export async function GET(request:Request){
       `DTSTART:${icsDate(start)}`,
       `DTEND:${icsDate(end)}`,
       `SUMMARY:${escapeIcs(schedule.title)}`,
-      `DESCRIPTION:${escapeIcs([schedule.service_type,roles.length?`Funções: ${roles.join(", ")}`:null,schedule.group_code?`Grupo ${schedule.group_code}`:null,schedule.notes].filter(Boolean).join(" · "))}`,
+      `DESCRIPTION:${escapeIcs([schedule.service_type,roles.length?`Funções: ${roles.map(role=>worshipRoleLabel(role)).join(", ")}`:null,schedule.group_code?`Grupo ${schedule.group_code}`:null,schedule.notes].filter(Boolean).join(" · "))}`,
       "END:VEVENT"
     ].join("\r\n"));
   }

@@ -3,9 +3,9 @@ import {AppShell} from "@/components/app-shell";
 import {SubmitButton} from "@/components/submit-button";
 import {getAccessContext} from "@/lib/auth";
 import {createInstrumentGroup,addInstrumentGroupMember,removeInstrumentGroupMember,saveBandFormation} from "./actions";
-import {bandInstruments,suggestBandGroups} from "@/lib/worship-groups";
+import {bandInstruments,bandFormationSignature,formationSeed,nextFormationSeed,suggestBandGroups} from "@/lib/worship-groups";
 const instrumentLabels:Record<string,string>=bandInstruments;
-export default async function InstrumentGroupsPage({searchParams}:{searchParams:Promise<{message?:string;group?:string;create?:string;formation?:string}>}){
+export default async function InstrumentGroupsPage({searchParams}:{searchParams:Promise<{message?:string;group?:string;create?:string;formation?:string;seed?:string}>}){
  const qs=await searchParams;
  const ctx=await getAccessContext();
  if(!ctx.isAdmin&&!ctx.isWorshipLeader) return <AppShell title="Grupos instrumentais" active="/worship" email={ctx.email} variant="worship-member"><section className="hero-card"><h2>Área reservada à liderança.</h2><Link className="button" href="/worship">Voltar</Link></section></AppShell>;
@@ -24,14 +24,31 @@ export default async function InstrumentGroupsPage({searchParams}:{searchParams:
   return person&&(row.instruments??[]).some((instrument:string)=>instrumentLabels[instrument])?[person]:[];
  });
  const selectedGroup=(groups??[]).find(group=>group.id===qs.group);
- const proposedBands=qs.formation==="band"?suggestBandGroups(backupRoster??[],4):[];
+ const showProposals=qs.formation==="band";
+ const seed=formationSeed(qs.seed);
+ const proposals=(value:number)=>suggestBandGroups(backupRoster??[],4,value);
+ const proposedBands=showProposals?proposals(seed):[];
+ const otherSeed=showProposals&&proposedBands.length>0?nextFormationSeed(seed,bandFormationSignature(proposedBands),value=>bandFormationSignature(proposals(value))):null;
  const person=new Map<string,any>((directory??[]).map((m:any)=>[m.membership_id,m]));
  const members=(profiles??[]).filter(p=>(person.get(p.membership_id)?.status==="active")&&(p.roles??[]).some((r:string)=>Boolean(instrumentLabels[r])));
+ const bandAssignments=[
+  ...(rows??[]).filter(row=>row.group_id===selectedGroup?.id).map(row=>({
+    identity:row.membership_id,name:person.get(row.membership_id)?.display_name||person.get(row.membership_id)?.email||"Integrante",
+    pending:false,instrument:row.instrument,
+  })),
+  ...(pending??[]).filter(row=>row.group_id===selectedGroup?.id).map(row=>{
+    const musician=Array.isArray(row.ministry_people)?row.ministry_people[0]:row.ministry_people;
+    return {identity:"person:"+row.person_id,name:musician?.full_name??"Integrante",pending:true,instrument:row.instrument};
+  }),
+ ];
+ const bandMembers=Array.from(new Map(bandAssignments.map(entry=>[entry.identity,entry])).values())
+  .map(entry=>({...entry,instruments:bandAssignments.filter(row=>row.identity===entry.identity).map(row=>row.instrument)}))
+  .sort((a,b)=>a.name.localeCompare(b.name,"pt-PT"));
  return <AppShell title="Grupos instrumentais" active="/worship/team" email={ctx.email} variant="worship-leader" isGeneralAdmin={ctx.isAdmin} showRoleSwitcher={true}>
-  <div className="button-row"><Link className="button" href="/worship/team">← Voltar à equipa</Link><Link className="button" href="/worship/schedules/new">Nova escala</Link></div>
+  <nav className="worship-tabs" aria-label="Secções da equipa"><Link href="/worship/team#vocal-groups">Grupos vocais</Link><Link href="/worship/instrument-groups" aria-current="page">Bandas</Link><Link href="/worship/team#directory">Integrantes e funções</Link><Link href="/worship">Escalas</Link></nav>
   {qs.message&&<p className="notice" role="status">{qs.message}</p>}
   {(groupsError||rowsError||pendingError)&&<p className="notice warn">Não foi possível carregar todos os grupos.</p>}
-  <section className="hero-card"><p className="eyebrow">MINISTÉRIO DE LOUVOR</p><h2>Grupos de instrumentistas</h2><p>Cria bandas fixas e associa os músicos e instrumentos. Ao selecionar uma banda na escala, os integrantes elegíveis entram automaticamente.</p></section>
+  <div className="section-title"><h2>Bandas</h2><span className="muted small">{groups?.length??0} grupos</span></div>
   <nav className="button-row" aria-label="Abrir grupo de banda">
     {(groups??[]).map(group=><Link className={selectedGroup?.id===group.id?"button primary":"button"} aria-current={selectedGroup?.id===group.id?"page":undefined} key={group.id} href={"/worship/instrument-groups?group="+group.id+"#band-members"}>{group.name}</Link>)}
   </nav>
@@ -41,6 +58,8 @@ export default async function InstrumentGroupsPage({searchParams}:{searchParams:
   </div>
   {qs.formation==="band"&&<section className="card form-grid" id="band-formation">
     <h3>Combinações propostas</h3>
+    {otherSeed!==null&&<div className="button-row"><Link className="button" href={"/worship/instrument-groups?formation=band&seed="+otherSeed+"#band-formation"}>Gerar outra proposta</Link></div>}
+    {otherSeed===null&&proposedBands.length>0&&<p className="muted small">A equipa atual produziu as mesmas combinações.</p>}
     {proposedBands.length===0&&<p className="muted">Atribui instrumentos aos integrantes para gerar combinações.</p>}
     <div className="grid grid-2">{proposedBands.map(({lineup,missing},index)=><article className="card form-grid" key={index}>
       <h4>Combinação {index+1}</h4>
@@ -48,6 +67,7 @@ export default async function InstrumentGroupsPage({searchParams}:{searchParams:
       {missing.length>0&&<p className="muted small">Sem cobertura: {missing.map(instrument=>bandInstruments[instrument]).join(", ")}.</p>}
       <form className="form-grid" action={saveBandFormation}>
         <input type="hidden" name="index" value={index}/>
+        <input type="hidden" name="seed" value={seed}/>
         <input type="hidden" name="formation" value={JSON.stringify(lineup.map(({person,instrument})=>({identity:person.identity,instrument})))}/>
         <div className="field"><label htmlFor={"suggested-band-"+index}>Nome do grupo</label><input id={"suggested-band-"+index} name="name" minLength={2} maxLength={80} required placeholder={"Banda "+(index+1)}/></div>
         <SubmitButton className="button" pendingText="A guardar…">Guardar como grupo</SubmitButton>
@@ -58,24 +78,19 @@ export default async function InstrumentGroupsPage({searchParams}:{searchParams:
   <div id="band-members" className="form-grid" style={{marginTop:18}}>
   {(selectedGroup?[selectedGroup]:[]).map(g=><section className="card form-grid" key={g.id}>
     <h2>{g.name}</h2>
-    <div className="list">
-      {(rows??[]).filter(r=>r.group_id===g.id).map(r=><div className="list-row" key={r.membership_id+"-"+r.instrument}>
-        <div><Link className="text-link" href={"/worship/team?member="+r.membership_id+"#backup-"+r.membership_id}>{person.get(r.membership_id)?.display_name||person.get(r.membership_id)?.email||"Integrante"}</Link><p className="muted small">{instrumentLabels[r.instrument]??r.instrument}</p></div>
-        <form action={removeInstrumentGroupMember}><input type="hidden" name="groupId" value={g.id}/><input type="hidden" name="membershipId" value={r.membership_id}/><input type="hidden" name="instrument" value={r.instrument}/><SubmitButton className="button" pendingText="A retirar…">Retirar</SubmitButton></form>
-      </div>)}
-      {(pending??[]).filter(r=>r.group_id===g.id).map(r=>{
-        const musician=Array.isArray(r.ministry_people)?r.ministry_people[0]:r.ministry_people;
-        return <div className="list-row" key={r.person_id+"-"+r.instrument}>
-          <div><Link className="text-link" href={"/worship/team?member="+encodeURIComponent("person:"+r.person_id)+"#backup-"+r.person_id}>{musician?.full_name??"Integrante"}</Link><p className="muted small">{instrumentLabels[r.instrument]??r.instrument} · conta por ativar</p></div>
+    <div className="list worship-group-roster">
+      {bandMembers.length===0&&<p className="muted">Sem instrumentistas neste grupo.</p>}
+      {bandMembers.map(musician=><div className="list-row" key={musician.identity}>
+        <div><strong>{musician.name}</strong><p className="muted small">{musician.instruments.map(role=>instrumentLabels[role]??role).join(" · ")}{musician.pending?" · conta por ativar":""}</p></div>
+        <div className="button-row">
+          <Link className="button" href={"/worship/team?member="+encodeURIComponent(musician.identity)+"#backup-"+musician.identity.replace(/^person:/,"")}>Funções e backups</Link>
           <form action={removeInstrumentGroupMember}>
             <input type="hidden" name="groupId" value={g.id}/>
-            <input type="hidden" name="membershipId" value={"person:"+r.person_id}/>
-            <input type="hidden" name="instrument" value={r.instrument}/>
-            <SubmitButton className="button" pendingText="A retirar…">Retirar</SubmitButton>
+            <input type="hidden" name="membershipId" value={musician.identity}/>
+            <SubmitButton className="button" aria-label={"Retirar "+musician.name+" do grupo"} pendingText="A retirar…">Retirar do grupo</SubmitButton>
           </form>
-        </div>;
-      })}
-      {!(rows??[]).some(r=>r.group_id===g.id)&&!(pending??[]).some(r=>r.group_id===g.id)&&<p className="muted">Sem instrumentistas neste grupo.</p>}
+        </div>
+      </div>)}
     </div>
     <form action={addInstrumentGroupMember} className="form-grid">
       <input type="hidden" name="groupId" value={g.id}/>

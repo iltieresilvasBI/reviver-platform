@@ -1,3 +1,4 @@
+import {worshipRoleLabel} from "@/lib/worship-roles";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { AppShell } from "@/components/app-shell";
@@ -14,8 +15,7 @@ function waPhone(value:string|null|undefined){
   return digits.length>=8?digits:"";
 }
 function roleLabel(value:string|null|undefined){
-  const map:Record<string,string>={cantor_principal:"Cantor principal",backing_vocal:"Backing vocal",violao:"Violão",guitarra:"Guitarra",baixo:"Baixo",bateria:"Bateria",teclado:"Teclado/Piano",tecnico_som:"Técnico de som",iluminacao:"Iluminação"};
-  return map[value??""]??value??"Função por definir";
+  return worshipRoleLabel(value,"Função por definir");
 }
 
 export default async function WorshipSharePage({searchParams}:{searchParams:Promise<{message?:string;schedule?:string}>}){

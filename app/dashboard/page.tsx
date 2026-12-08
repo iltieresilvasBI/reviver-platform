@@ -1,20 +1,10 @@
+import {worshipRoleLabel} from "@/lib/worship-roles";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { getAccessContext } from "@/lib/auth";
 
 function roleLabel(value:string|null|undefined){
-  const labels:Record<string,string>={
-    cantor_principal:"Cantor principal",
-    backing_vocal:"Backing vocal",
-    violao:"Violão",
-    guitarra:"Guitarra",
-    baixo:"Baixo",
-    bateria:"Bateria",
-    teclado:"Teclado/Piano",
-    tecnico_som:"Técnico de som",
-    iluminacao:"Iluminação",
-  };
-  return value ? labels[value] ?? value : "Função não definida";
+  return worshipRoleLabel(value,"Função não definida");
 }
 
 export default async function DashboardPage() {

@@ -1,3 +1,4 @@
+import {vocalRoles} from "@/lib/worship-roles";
 import Link from "next/link";
 import {AppShell} from "@/components/app-shell";
 import {getAccessContext} from "@/lib/auth";
@@ -26,8 +27,8 @@ export default async function SystemHealthPage(){
   const unclassified=(songs.data??[]).filter((x:any)=>!Array.isArray(x.service_types)||x.service_types.length===0);
   const lessonsNoVideo=(lessons.data??[]).filter((x:any)=>!String(x.youtube_id??"").trim());
   const membersNoRoles=(members.data??[]).filter((x:any)=>!Array.isArray(x.roles)||x.roles.length===0);
-  const vocals=(members.data??[]).filter((x:any)=>Array.isArray(x.roles)&&x.roles.some((r:string)=>["cantor_principal","backing_vocal"].includes(r)));
-  const covered=new Set((backups.data??[]).filter((x:any)=>["cantor_principal","backing_vocal"].includes(x.role)).map((x:any)=>x.primary_membership_id));
+  const vocals=(members.data??[]).filter((x:any)=>Array.isArray(x.roles)&&x.roles.some((r:string)=>vocalRoles.some(role=>role===r)));
+  const covered=new Set((backups.data??[]).filter((x:any)=>vocalRoles.some(role=>role===x.role)).map((x:any)=>x.primary_membership_id));
   const vocalsNoBackup=vocals.filter((x:any)=>!covered.has(x.membership_id));
   const withPeople=new Set((scheduleMembers.data??[]).map((x:any)=>x.schedule_id));
   const withSongs=new Set((scheduleSongs.data??[]).map((x:any)=>x.schedule_id));

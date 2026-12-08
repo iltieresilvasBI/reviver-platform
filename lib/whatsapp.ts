@@ -1,3 +1,4 @@
+import {worshipRoleLabel as roleLabel} from "@/lib/worship-roles";
 import {createHash,createHmac,timingSafeEqual} from "node:crypto";
 import {createAdminClient} from "@/lib/supabase/admin";
 
@@ -63,20 +64,6 @@ function quickReply(index:number,payload:string){
   };
 }
 
-function roleLabel(value:string|null|undefined){
-  const map:Record<string,string>={
-    cantor_principal:"Cantor principal",
-    backing_vocal:"Backing vocal",
-    violao:"Violão",
-    guitarra:"Guitarra",
-    baixo:"Baixo",
-    bateria:"Bateria",
-    teclado:"Teclado/Piano",
-    tecnico_som:"Técnico de som",
-    iluminacao:"Iluminação"
-  };
-  return map[value??""]??value??"Função";
-}
 
 function formatDate(value:string){
   return new Intl.DateTimeFormat("pt-PT",{

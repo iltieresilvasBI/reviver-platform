@@ -1,4 +1,5 @@
 "use server";
+import {worshipRoleCodes} from "@/lib/worship-roles";
 import {songResourceFormNames,worshipSongResources,isResourceSearch} from "@/lib/worship-song-resources";
 import {listVocalGroups,vocalGroupCode} from "@/lib/worship-groups";
 import { revalidatePath } from "next/cache";
@@ -28,7 +29,7 @@ export async function createWorshipMember(formData:FormData){
   const roles=formData.getAll("roles").flatMap(value=>csvRoles(String(value)));
   const notes=String(formData.get("notes")??"").trim()||null;
   if(role==="leader"&&!context.isAdmin) redirect("/worship/team?message="+encodeURIComponent("Só um administrador pode conceder acesso de gestor."));
-  const allowedRoles=["cantor_principal","backing_vocal","violao","guitarra","baixo","bateria","teclado","tecnico_som","iluminacao"];
+  const allowedRoles=worshipRoleCodes;
   if(!roles.every(value=>allowedRoles.includes(value))||(groupCode!==null&&!vocalGroupCode.test(groupCode))) redirect("/worship/team?message="+encodeURIComponent("Grupo ou funções inválidos."));
   const {data,error}=await supabase.rpc("create_worship_member_by_email",{p_email:email,p_role:role});
   if(error) redirect("/worship/team?message="+encodeURIComponent(error.message));

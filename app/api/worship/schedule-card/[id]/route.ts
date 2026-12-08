@@ -1,3 +1,4 @@
+import {worshipRoleLabel as roleLabel} from "@/lib/worship-roles";
 import { getAccessContext } from "@/lib/auth";
 
 function esc(value:unknown){
@@ -5,10 +6,6 @@ function esc(value:unknown){
 }
 function line(text:string,x:number,y:number,size=30,weight=400){
   return `<text x="${x}" y="${y}" font-family="Arial, Helvetica, sans-serif" font-size="${size}" font-weight="${weight}" fill="#f4efe6">${esc(text)}</text>`;
-}
-function roleLabel(value:string|null|undefined){
-  const map:Record<string,string>={cantor_principal:"Cantor principal",backing_vocal:"Backing vocal",violao:"Violão",guitarra:"Guitarra",baixo:"Baixo",bateria:"Bateria",teclado:"Teclado/Piano",tecnico_som:"Técnico de som",iluminacao:"Iluminação"};
-  return map[value??""]??value??"Função";
 }
 
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}){

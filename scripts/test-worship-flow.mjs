@@ -40,7 +40,7 @@ const contracts=[
   [invite,'/login?next=%2Fworship%3Fview%3Dmine',"Invitation keeps the target member area after signup"],
   [invite,'Confirma o email recebido',"Invitation tells participants to confirm email"],
   [main,'join_preregistered_worship',"Confirmed preregistered users automatically join worship"],
-  [team,'totalWithPending',"Group counts include preregistered people"],
+  [team,'pendingRegistrations.filter',"Group counts include preregistered people"],
   [repertoire,'worship-music-search',"Song library provides a fast search"],
   [repertoire,'worship-song-grid',"Songs are displayed as discoverable song cards"],
   [repertoire,'worship-song-actions',"Song details offer relevant resources"],

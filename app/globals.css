@@ -314,6 +314,11 @@ body[data-worship-theme="dark"] .worship-shell{
 .worship-shell .worship-avatar{display:grid;place-items:center;flex:0 0 42px;height:42px;width:42px;border-radius:50%;background:#dee2ff;color:#454ca1;font-size:12px;font-weight:850;border:2px solid #fff}
 .worship-shell .worship-group-filter .card{padding:15px 17px}
 .worship-shell .worship-group-filter .card strong{font-size:26px}
+.worship-group-roster>.list-row{grid-template-columns:minmax(0,1fr) auto;overflow-wrap:anywhere}
+@media(max-width:600px){
+  .worship-group-roster>.list-row{grid-template-columns:minmax(0,1fr);gap:10px}
+}
+
 .worship-shell .worship-wizard{padding:26px}
 .worship-shell .worship-wizard-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;position:relative}
 .worship-shell .worship-wizard-step{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;text-align:center;padding:11px 6px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--muted);font-size:12px;min-height:88px}

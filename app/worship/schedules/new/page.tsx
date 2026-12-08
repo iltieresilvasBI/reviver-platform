@@ -1,3 +1,4 @@
+import {worshipRoles as roles,worshipRoleLabel as roleLabel,vocalRole} from "@/lib/worship-roles";
 import Link from "next/link";
 import {AppShell} from "@/components/app-shell";
 import {SubmitButton} from "@/components/submit-button";
@@ -5,7 +6,7 @@ import {getAccessContext} from "@/lib/auth";
 import {getWhatsAppConfigStatus} from "@/lib/whatsapp";
 import {formatWorshipDateTime,worshipDateKey,worshipResponseStatus} from "@/lib/worship-schedule";
 import {createScheduleAndContinue,fillScheduleGroup,removePendingParticipant} from "./actions";
-import {listVocalGroups,vocalRole} from "@/lib/worship-groups";
+import {listVocalGroups} from "@/lib/worship-groups";
 import {WorshipGroupSelection} from "./group-selection";
 import {
   assignWorshipMember,
@@ -17,21 +18,7 @@ import {ScheduleSongPicker} from "../../schedule-song-picker";
 import {autoFillBand} from "../../band-rotation/actions";
 import {sendScheduleWhatsApp} from "../../share/actions";
 
-const roles=[
-  ["cantor_principal","Cantor principal"],
-  ["backing_vocal","Backing vocal"],
-  ["violao","Violão"],
-  ["guitarra","Guitarra"],
-  ["baixo","Baixo"],
-  ["bateria","Bateria"],
-  ["teclado","Teclado/Piano"],
-  ["tecnico_som","Técnico de som"],
-  ["iluminacao","Iluminação"],
-] as const;
 
-function roleLabel(value:string|null|undefined){
-  return roles.find(([id])=>id===value)?.[1]??value??"Função";
-}
 
 function tabHref(schedule:string|undefined,step:string){
   return schedule?"/worship/schedules/new?schedule="+schedule+"&step="+step:"/worship/schedules/new?step="+step;

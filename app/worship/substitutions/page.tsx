@@ -1,3 +1,4 @@
+import {worshipRoleLabel} from "@/lib/worship-roles";
 import Link from "next/link";
 import {AppShell} from "@/components/app-shell";
 import {SubmitButton} from "@/components/submit-button";
@@ -5,18 +6,7 @@ import {getAccessContext} from "@/lib/auth";
 import {requestAutomaticSubstitution,respondAutomaticSubstitution} from "./actions";
 
 function roleLabel(value:string|null|undefined){
-  const map:Record<string,string>={
-    cantor_principal:"Cantor principal",
-    backing_vocal:"Backing vocal",
-    violao:"Violão",
-    guitarra:"Guitarra",
-    baixo:"Baixo",
-    bateria:"Bateria",
-    teclado:"Teclado/Piano",
-    tecnico_som:"Técnico de som",
-    iluminacao:"Iluminação"
-  };
-  return map[value??""]??value??"Função por definir";
+  return worshipRoleLabel(value,"Função por definir");
 }
 
 export default async function WorshipSubstitutionsPage({

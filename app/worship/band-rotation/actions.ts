@@ -1,4 +1,5 @@
 "use server";
+import {vocalRoles as vocalRoleCodes} from "@/lib/worship-roles";
 
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
@@ -148,7 +149,7 @@ export async function generateAutomaticBackups(_formData:FormData){
   }
 
   const rows:any[]=[];
-  const vocalRoles=["cantor_principal","backing_vocal"];
+  const vocalRoles:readonly string[]=vocalRoleCodes;
   const profilesList=profiles??[];
   const singers=profilesList.filter((p:any)=>Array.isArray(p.roles)&&p.roles.some((role:string)=>vocalRoles.includes(role)));
   const backupDuty=new Map<string,number>();

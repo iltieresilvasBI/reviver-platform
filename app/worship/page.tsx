@@ -1,3 +1,4 @@
+import {worshipRoleLabel} from "@/lib/worship-roles";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { SubmitButton } from "@/components/submit-button";
@@ -8,20 +9,9 @@ import {
   requestWorshipAccess, respondToWorshipAssignment
 } from "./actions";
 
-const roleOptions=[
-  ["cantor_principal","Cantor principal"],
-  ["backing_vocal","Backing vocal"],
-  ["violao","Violão"],
-  ["guitarra","Guitarra"],
-  ["baixo","Baixo"],
-  ["bateria","Bateria"],
-  ["teclado","Teclado/Piano"],
-  ["tecnico_som","Técnico de som"],
-  ["iluminacao","Iluminação"],
-];
 
 function roleLabel(value:string|null|undefined){
-  return roleOptions.find(([v])=>v===value)?.[1]??value??"Função não definida";
+  return worshipRoleLabel(value,"Função não definida");
 }
 
 function scheduleDateParts(value:string){
