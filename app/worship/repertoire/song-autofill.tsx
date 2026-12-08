@@ -1,5 +1,6 @@
 "use client";
 
+import {songResourceFormNames,songResourceFields,worshipSongResources,isResourceSearch} from "@/lib/worship-song-resources";
 import {useState} from "react";
 
 type Candidate={
@@ -19,27 +20,18 @@ export function SongAutoFillFields(){
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [query,setQuery]=useState("");
-  const [resolving,setResolving]=useState(false);
 
   function change(key:keyof typeof empty,value:string){
     setFields(current=>({...current,[key]:value}));
   }
 
-  async function apply(item:Candidate){
+  function apply(item:Candidate){
     setResults([]);
-    setResolving(true);
-    setMessage("A procurar links para a versão selecionada…");
-
-    let equivalent:Candidate["links"]={};
-    if(item.sourceUrl){
-      try{
-        const response=await fetch("/api/worship/resolve-song-links?url="+encodeURIComponent(item.sourceUrl),{
-          signal:AbortSignal.timeout(7500),
-        });
-        if(response.ok)equivalent=(await response.json()).links??{};
-      }catch{}
-    }
-
+    const resources=worshipSongResources({
+      title:item.title,artist:item.artist,version_name:item.versionName,
+      youtube_url:item.links.youtube,spotify_url:item.links.spotify,apple_music_url:item.links.appleMusic,
+      deezer_url:item.links.deezer,chord_url:item.links.chord,lyrics_url:item.links.lyrics,
+    });
     const sourceDetails=[
       item.album?"Álbum: "+item.album:"",
       item.releaseYear?"Ano: "+item.releaseYear:"",
@@ -51,20 +43,14 @@ export function SongAutoFillFields(){
       artist:item.artist,
       compositionTitle:item.compositionTitle||item.title,
       versionName:item.versionName,
-      youtubeUrl:item.links.youtube||equivalent.youtube||"",
-      spotifyUrl:item.links.spotify||equivalent.spotify||"",
-      appleMusicUrl:item.links.appleMusic||equivalent.appleMusic||"",
-      deezerUrl:item.links.deezer||equivalent.deezer||"",
-      chordUrl:"",
-      lyricsUrl:"",
+      ...Object.fromEntries(resources.map(({field,href})=>[songResourceFormNames[field],href])),
       notes:current.notes||sourceDetails,
     }));
-    setResolving(false);
     setMessage("Música selecionada. Pode rever os links antes de guardar.");
   }
 
   async function search(){
-    if(busy||resolving||query.trim().length<3)return;
+    if(busy||query.trim().length<3)return;
     setResults([]);
     setBusy(true);
     setMessage("A pesquisar nos catálogos musicais…");
@@ -88,14 +74,14 @@ export function SongAutoFillFields(){
         <label htmlFor="song-catalog-search">Buscar música</label>
         <div className="song-catalog-search-row">
           <input id="song-catalog-search" placeholder="Título ou artista" value={query} maxLength={150}
-            disabled={busy||resolving} onChange={event=>setQuery(event.target.value)}
+            disabled={busy} onChange={event=>setQuery(event.target.value)}
             onKeyDown={event=>{
               if(event.key==="Enter"&&!event.nativeEvent.isComposing){
                 event.preventDefault();
                 void search();
               }
             }}/>
-          <button type="button" className="button" disabled={busy||resolving||query.trim().length<3}
+          <button type="button" className="button" disabled={busy||query.trim().length<3}
             onClick={search}>Buscar</button>
         </div>
       </div>
@@ -116,7 +102,7 @@ export function SongAutoFillFields(){
       </div>)}</div>}
     </div>
 
-    <fieldset className="song-catalog-fields" disabled={resolving}>
+    <fieldset className="song-catalog-fields">
     <div className="grid grid-2">
       <div className="field"><label htmlFor="song-title">Música</label><input id="song-title" name="title" required value={fields.title} onChange={e=>change("title",e.target.value)}/></div>
       <div className="field"><label htmlFor="song-artist">Artista</label><input id="song-artist" name="artist" value={fields.artist} onChange={e=>change("artist",e.target.value)}/></div>
@@ -153,15 +139,15 @@ export function SongAutoFillFields(){
     </div>
     <p className="muted small">Tom, BPM e temas são campos ministeriais: o sistema só os preenche quando houver fonte verificável; nunca inventa valores.</p>
 
-    <p className="muted small">Os campos de links vazios ficam disponíveis como atalhos de pesquisa no repertório.</p>
+    <p className="muted small">Os links de pesquisa aparecem identificados. Pode substituí-los por links diretos.</p>
     <input type="hidden" name="defaultKey" value=""/>
     <div className="grid grid-3">
-      <div className="field"><label>YouTube</label><input name="youtubeUrl" type="url" value={fields.youtubeUrl} onChange={e=>change("youtubeUrl",e.target.value)}/></div>
-      <div className="field"><label>Spotify</label><input name="spotifyUrl" type="url" value={fields.spotifyUrl} onChange={e=>change("spotifyUrl",e.target.value)}/></div>
-      <div className="field"><label>Apple Music</label><input name="appleMusicUrl" type="url" value={fields.appleMusicUrl} onChange={e=>change("appleMusicUrl",e.target.value)}/></div>
-      <div className="field"><label>Deezer</label><input name="deezerUrl" type="url" value={fields.deezerUrl} onChange={e=>change("deezerUrl",e.target.value)}/></div>
-      <div className="field"><label>Cifra</label><input name="chordUrl" type="url" value={fields.chordUrl} onChange={e=>change("chordUrl",e.target.value)}/></div>
-      <div className="field"><label>Letra</label><input name="lyricsUrl" type="url" value={fields.lyricsUrl} onChange={e=>change("lyricsUrl",e.target.value)}/></div>
+      {songResourceFields.map(([field,label])=>{
+        const name=songResourceFormNames[field];
+        return <div className="field" key={field}><label htmlFor={"new-song-"+name}>{label}{isResourceSearch(fields[name])?" · pesquisa":""}</label>
+          <input id={"new-song-"+name} name={name} type="url" value={fields[name]} onChange={e=>change(name,e.target.value)}/>
+        </div>;
+      })}
     </div>
     <div className="field"><label>Notas</label><textarea name="notes" value={fields.notes} onChange={e=>change("notes",e.target.value)}/></div>
     <button className="button primary">Adicionar ao repertório</button>

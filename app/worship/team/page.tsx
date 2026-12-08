@@ -3,7 +3,8 @@ import {AppShell} from "@/components/app-shell";
 import {SubmitButton} from "@/components/submit-button";
 import {getAccessContext} from "@/lib/auth";
 import {createWorshipMember,decideWorship} from "../actions";
-import {removeManualBackup,saveTeamMember,saveDirectoryRoles} from "./actions";
+import {removeManualBackup,saveTeamMember,saveDirectoryRoles,createVocalGroup,applyVocalFormation} from "./actions";
+import {listVocalGroups,suggestVocalGroups} from "@/lib/worship-groups";
 import {BackupPicker} from "./backup-picker";
 import {setWorshipMemberAccess} from "./preregistration-actions";
 
@@ -14,7 +15,7 @@ const roles=[
   ["tecnico_som","Técnico de som"],["iluminacao","Iluminação"]
 ] as const;
 const labelRole=(value:string)=>roles.find(([id])=>id===value)?.[1]??value;
-const groups=["A","B","C","D"] as const;
+
 
 function AccessToggle({name,id,active,group,directory=false}:{
   name:string;id:string;active:boolean;group:string;directory?:boolean;
@@ -31,7 +32,7 @@ function AccessToggle({name,id,active,group,directory=false}:{
 }
 
 export default async function WorshipTeamPage({searchParams}:{
-  searchParams:Promise<{message?:string;group?:string;member?:string;add?:string}>
+  searchParams:Promise<{message?:string;group?:string;member?:string;add?:string;formation?:string;createGroup?:string}>
 }){
   const qs=await searchParams;
   const ctx=await getAccessContext();
@@ -40,11 +41,13 @@ export default async function WorshipTeamPage({searchParams}:{
     <section className="hero-card"><h2>Área de gestão reservada à liderança.</h2><Link className="button" href="/worship">Voltar às minhas escalas</Link></section>
   </AppShell>;
 
-  const [{data:directory,error:dirError},{data:profiles,error:profileError},{data:backups,error:backupError},{data:backupRoster,error:rosterError}]=await Promise.all([
+  const [{data:directory,error:dirError},{data:profiles,error:profileError},{data:backups,error:backupError},{data:backupRoster,error:rosterError},vocalGroups,{data:bandRoster}]=await Promise.all([
     ctx.supabase.rpc("worship_member_directory"),
     ctx.supabase.from("worship_member_profiles").select("membership_id,group_code,roles,active"),
     ctx.supabase.from("worship_roster_backups").select("primary_key,backup_key,backup_name,backup_group,backup_membership_id,role,priority,eligible").order("priority"),
-    ctx.supabase.from("worship_backup_roster").select("identity,membership_id,display_name,group_code,roles").order("display_name")
+    ctx.supabase.from("worship_backup_roster").select("identity,membership_id,display_name,group_code,roles").order("display_name"),
+    listVocalGroups(ctx.supabase),
+    ctx.supabase.from("worship_band_backup_roster").select("identity,band_ids,band_names"),
   ]);
   const {data:worshipNetwork}=await ctx.supabase.from("networks").select("id").eq("slug","worship").maybeSingle();
   const {data:preRegistered,error:preRegistrationError}=worshipNetwork
@@ -58,7 +61,9 @@ export default async function WorshipTeamPage({searchParams}:{
   const profileById=new Map((profiles??[]).map((p:any)=>[p.membership_id,p]));
   const people=(directory??[]).filter((m:any)=>["active","pending","invited"].includes(m.status)||(ctx.isAdmin&&m.status==="revoked"));
   const active=people.filter((m:any)=>m.status==="active"&&(profileById.get(m.membership_id)?.active!==false));
+  const groups=vocalGroups.map(group=>group.code);
   const selectedGroup=groups.find(group=>group===qs.group)??"";
+  const groupName=(code:string)=>vocalGroups.find(group=>group.code===code)?.name??"Grupo "+code;
   const inactive=ctx.isAdmin?people.filter((m:any)=>m.status==="revoked"||(m.status==="active"&&profileById.get(m.membership_id)?.active===false)):[];
   const displayed=[...active,...inactive].filter((m:any)=>!selectedGroup||profileById.get(m.membership_id)?.group_code===selectedGroup)
     .sort((a:any,b:any)=>Number(a.status==="revoked")-Number(b.status==="revoked")||String(a.display_name||a.email).localeCompare(String(b.display_name||b.email),"pt-PT"));
@@ -68,9 +73,16 @@ export default async function WorshipTeamPage({searchParams}:{
   const totalWithPending=active.length+pendingRegistrations.filter((entry:any)=>entry.active).length;
   const displayedPending=pendingRegistrations.filter((m:any)=>!selectedGroup||m.group_code===selectedGroup);
 
+  const bandByIdentity=new Map((bandRoster??[]).map(row=>[row.identity,row]));
+  const formation=qs.formation==="vocal"?suggestVocalGroups(vocalGroups,backupRoster??[]):[];
+  const proposals=formation.flatMap(team=>team.people.filter(entry=>entry.proposed)
+    .map(({person})=>({identity:person.identity,group_code:team.code})));
   const backupCandidateRows=(backupRoster??[]).map(row=>({
-    id:row.identity,name:row.display_name,group:row.group_code,roles:row.roles??[],ready:Boolean(row.membership_id)
+    id:row.identity,name:row.display_name,group:row.group_code,roles:row.roles??[],ready:Boolean(row.membership_id),
+    bands:bandByIdentity.get(row.identity)?.band_ids??[],bandNames:bandByIdentity.get(row.identity)?.band_names??""
   }));
+  const memberHref=(member:string,id:string)=>"/worship/team?member="+encodeURIComponent(member)
+    +(selectedGroup?"&group="+selectedGroup:"")+"#backup-"+id;
   function renderBackups(identity:string,group:string|null,functions:string[],returnMemberId=identity){
     const memberBackups=(backups??[]).filter(row=>row.primary_key===identity);
     return <>
@@ -95,6 +107,7 @@ export default async function WorshipTeamPage({searchParams}:{
       {functions.length>0&&<BackupPicker
         primaryId={identity}
         primaryGroup={group}
+        primaryBands={bandByIdentity.get(identity)?.band_ids??[]}
         returnMemberId={returnMemberId}
         returnGroup={selectedGroup}
         roles={roles.filter(([id])=>functions.includes(id)).map(([id,label])=>({id,label}))}
@@ -119,17 +132,43 @@ export default async function WorshipTeamPage({searchParams}:{
       </div>
     </section>
 
-    <nav className="worship-tabs" aria-label="Secções do ministério"><Link href="/worship">Escalas</Link><Link href="/worship/team" aria-current="page">Integrantes</Link><Link href="/worship/rotacao">Grupos</Link><Link href="/worship/repertoire">Repertório</Link></nav>
-    <section aria-label="Grupos vocais" style={{marginTop:22}}>
-      <div className="section-title"><h2>Grupos</h2><span className="muted small">{active.length} ativos · {pendingRegistrations.length} pré-cadastrados</span></div>
-      <div className="grid grid-5 worship-group-filter">
-        <Link href="/worship/team" className={selectedGroup?"card metric":"card metric worship-focused"}><span>Todos</span><strong>{totalWithPending}</strong></Link>
-        {groups.filter(g=>countFor(g)>0).map(g=><Link className={selectedGroup===g?"card metric worship-focused":"card metric"} href={"/worship/team?group="+g+"#pre-registered"} key={g}><span>Grupo {g}</span><strong>{countFor(g)}</strong></Link>)}
+    <nav className="worship-tabs" aria-label="Secções do ministério"><Link href="/worship">Escalas</Link><Link href="/worship/team" aria-current="page">Integrantes</Link><a href="#vocal-groups">Grupos</a><Link href="/worship/repertoire">Repertório</Link></nav>
+    <section id="vocal-groups" aria-label="Grupos vocais" style={{marginTop:22}}>
+      <div className="section-title"><h2>Grupos vocais</h2><span className="muted small">{active.length} ativos · {pendingRegistrations.length} pré-cadastrados</span></div>
+      <div className="button-row" style={{marginBottom:14}}>
+        <Link className="button primary" href="/worship/team?createGroup=1#vocal-groups">Criar grupo vocal</Link>
+        <Link className="button" href="/worship/team?formation=vocal#vocal-formation">Formar grupos automaticamente</Link>
+        <Link className="button" href="/worship/instrument-groups">Grupos de banda</Link>
       </div>
-      <p className="muted small" style={{marginTop:10}}>Para criar ou reorganizar um grupo vocal, atribui os integrantes ao respetivo grupo abaixo. A rotação dos cultos mantém-se na configuração da escala.</p>
+      {qs.createGroup==="1"&&<form action={createVocalGroup} className="card form-grid">
+        <div className="grid grid-2">
+          <div className="field"><label htmlFor="vocal-code">Código</label><input id="vocal-code" name="code" pattern="[A-Za-z][A-Za-z0-9]{0,7}" maxLength={8} required placeholder="E"/></div>
+          <div className="field"><label htmlFor="vocal-name">Nome do grupo</label><input id="vocal-name" name="name" minLength={2} maxLength={80} required placeholder="Grupo E"/></div>
+        </div>
+        <SubmitButton className="button primary" pendingText="A criar…">Criar grupo</SubmitButton>
+      </form>}
+      <nav className="grid grid-5 worship-group-filter" aria-label="Abrir grupo vocal">
+        <Link href="/worship/team#vocal-groups" aria-current={!selectedGroup?"page":undefined} className={selectedGroup?"card metric":"card metric worship-focused"}><span>Todos</span><strong>{totalWithPending}</strong></Link>
+        {groups.map(g=><Link className={selectedGroup===g?"card metric worship-focused":"card metric"} aria-current={selectedGroup===g?"page":undefined} href={"/worship/team?group="+g+"#group-members"} key={g}><span>{groupName(g)}</span><strong>{countFor(g)}</strong></Link>)}
+      </nav>
+      {formation.length>0&&<div className="card form-grid" id="vocal-formation">
+        <h3>Proposta de grupos vocais</h3>
+        <p>Distribui quem já tem função vocal e ainda está sem grupo. Os integrantes com grupo aparecem na proposta para consulta.</p>
+        <div className="grid grid-2">{formation.map(team=><article key={team.code} className="card">
+          <h4>{team.name}</h4>
+          <ul>{team.people.map(({person,role,proposed})=><li key={person.identity}>{person.display_name} · {labelRole(role)}{proposed?" · proposto":""}</li>)}</ul>
+          {!team.people.some(entry=>entry.role==="cantor_principal")&&<p className="muted small">Falta cantor principal.</p>}
+          {!team.people.some(entry=>entry.role==="backing_vocal")&&<p className="muted small">Falta backing vocal.</p>}
+        </article>)}</div>
+        {proposals.length>0?<form action={applyVocalFormation}>
+          <input type="hidden" name="formation" value={JSON.stringify(proposals)}/>
+          <SubmitButton className="button primary" pendingText="A guardar…">Aplicar proposta ({proposals.length})</SubmitButton>
+        </form>:<p className="muted">Sem vocalistas por distribuir.</p>}
+      </div>}
     </section>
+    {selectedGroup&&<div className="section-title" id="group-members"><h2>{groupName(selectedGroup)}</h2><p className="muted">{countFor(selectedGroup)} integrantes ativos</p></div>}
 
-    {pending.length>0&&<section style={{marginTop:24}}>
+    {!selectedGroup&&pending.length>0&&<section style={{marginTop:24}}>
       <div className="section-title"><h2>Pedidos de acesso</h2></div>
       <div className="list">{pending.map((m:any)=><article className="card list-row" key={m.membership_id}>
         <div className="worship-person-summary"><span className="worship-avatar" aria-hidden="true">?</span><strong>{m.display_name||m.email}</strong></div>
@@ -153,12 +192,12 @@ export default async function WorshipTeamPage({searchParams}:{
             const initials=name.trim().split(/\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
             const identity="person:"+entry.person_id;
             const functions=(entry.roles??[]).filter((value:string)=>roles.some(([id])=>id===value)) as string[];
-            return <article className="card worship-person-card" key={entry.person_id}>
+            return <article className="card worship-person-card" id={"backup-"+entry.person_id} key={entry.person_id}>
               <div className="worship-person-header">
               <div className="worship-person-summary">
                 <span className="worship-avatar" aria-hidden="true">{initials}</span>
                 <div>
-                  <strong>{name}</strong>
+                  {entry.active?<Link className="text-link" href={memberHref(identity,entry.person_id)}>{name}</Link>:<strong>{name}</strong>}
                   <p className="muted small">{person.email}</p>
                   <div className="worship-person-tags">
                     <span className="pill gold">Grupo {entry.group_code??"—"}</span><span className={manager?"pill gold":"pill"}>{manager?"Gestor do Louvor (pendente)":"Integrante (pendente)"}</span>
@@ -176,7 +215,7 @@ export default async function WorshipTeamPage({searchParams}:{
                   <label htmlFor={"directory-group-"+entry.person_id}>Grupo vocal</label>
                   <select id={"directory-group-"+entry.person_id} name="groupCode" defaultValue={entry.group_code??""}>
                     <option value="">Sem grupo</option>
-                    {groups.map(group=><option key={group} value={group}>Grupo {group}</option>)}
+                    {groups.map(group=><option key={group} value={group}>{groupName(group)}</option>)}
                   </select>
                 </div>
                 <fieldset className="card"><legend>Funções deste integrante</legend>
@@ -197,7 +236,7 @@ export default async function WorshipTeamPage({searchParams}:{
         <form action={createWorshipMember} className="form-grid" style={{marginTop:18}}>
           <div className="field"><label htmlFor="new-member-email">Email da conta</label><input id="new-member-email" name="email" type="email" required placeholder="integrante@exemplo.pt"/></div>
           <div className="grid grid-2">
-            <div className="field"><label htmlFor="new-member-group">Grupo</label><select id="new-member-group" name="groupCode"><option value="">Sem grupo (instrumentista)</option>{groups.map(g=><option key={g} value={g}>Grupo {g}</option>)}</select></div>
+            <div className="field"><label htmlFor="new-member-group">Grupo</label><select id="new-member-group" name="groupCode"><option value="">Sem grupo (instrumentista)</option>{groups.map(g=><option key={g} value={g}>{groupName(g)}</option>)}</select></div>
             <div className="field"><label htmlFor="new-member-role">Acesso</label><select id="new-member-role" name="role"><option value="member">Integrante — consulta e trocas</option>{ctx.isAdmin&&<option value="leader">Gestor — pode editar</option>}</select></div>
           </div>
           <fieldset className="card"><legend>Funções deste integrante</legend><div className="grid grid-3">{roles.map(([id,label])=><label className="button-row" key={id}><input type="checkbox" name="roles" value={id}/> {label}</label>)}</div></fieldset>
@@ -218,9 +257,9 @@ export default async function WorshipTeamPage({searchParams}:{
           const memberName=String(member.display_name||member.email||"Membro");
           const initials=memberName.trim().split(/\s+/).slice(0,2).map((part:string)=>part.charAt(0).toUpperCase()).join("");
           const accessActive=member.status==="active"&&profile?.active!==false;
-          return <article className="card worship-person-card" key={member.membership_id}>
+          return <article className="card worship-person-card" id={"backup-"+member.membership_id} key={member.membership_id}>
             <div className="worship-person-header">
-              <div className="worship-person-summary"><span className="worship-avatar" aria-hidden="true">{initials}</span><div><strong>{memberName}</strong><div className="worship-person-tags"><span className="pill gold">Grupo {profile?.group_code??"—"}</span><span className="muted small">{memberRoles.length?memberRoles.map(labelRole).join(" · "):"Funções por definir"}</span><span className="muted small">· {memberBackups.length} backups</span></div></div></div>
+              <div className="worship-person-summary"><span className="worship-avatar" aria-hidden="true">{initials}</span><div>{accessActive?<Link className="text-link" href={memberHref(member.membership_id,member.membership_id)}>{memberName}</Link>:<strong>{memberName}</strong>}<div className="worship-person-tags"><span className="pill gold">Grupo {profile?.group_code??"—"}</span><span className="muted small">{memberRoles.length?memberRoles.map(labelRole).join(" · "):"Funções por definir"}</span><span className="muted small">· {memberBackups.length} backups</span></div></div></div>
               {ctx.isAdmin&&<AccessToggle name={memberName} id={member.membership_id} active={accessActive} group={selectedGroup}/>}
             </div>
             {!accessActive&&<p className="muted small">Acesso ao Louvor desativado</p>}
@@ -228,7 +267,7 @@ export default async function WorshipTeamPage({searchParams}:{
               <summary>Grupo, funções e backups</summary>
             <form action={saveTeamMember} className="form-grid">
               <input type="hidden" name="membershipId" value={member.membership_id}/><input type="hidden" name="returnGroup" value={selectedGroup}/>
-              <div className="field"><label>Grupo vocal</label><select name="groupCode" defaultValue={profile?.group_code??""}><option value="">Sem grupo</option>{groups.map(g=><option key={g} value={g}>Grupo {g}</option>)}</select></div>
+              <div className="field"><label>Grupo vocal</label><select name="groupCode" defaultValue={profile?.group_code??""}><option value="">Sem grupo</option>{groups.map(g=><option key={g} value={g}>{groupName(g)}</option>)}</select></div>
               <fieldset className="card"><legend>Funções que pode exercer</legend><div className="grid grid-3">
                 {roles.map(([id,label])=><label className="button-row" key={id}><input type="checkbox" name="roles" value={id} defaultChecked={memberRoles.includes(id)}/> {label}</label>)}
               </div></fieldset>

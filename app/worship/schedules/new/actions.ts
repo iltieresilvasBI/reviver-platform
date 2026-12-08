@@ -1,5 +1,6 @@
 "use server";
 
+import {vocalGroupCode} from "@/lib/worship-groups";
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
 import {getAccessContext} from "@/lib/auth";
@@ -22,7 +23,7 @@ export async function createScheduleAndContinue(formData:FormData){
   const serviceType=String(formData.get("serviceType")??"").trim();
   const groupCode=String(formData.get("groupCode")??"").trim()||null;
   const instrumentalGroupId=String(formData.get("instrumentalGroupId")??"").trim()||null;
-  if(groupCode&&!["A","B","C","D"].includes(groupCode)) redirect("/worship/schedules/new?message=Grupo+vocal+inválido.");
+  if(groupCode&&!vocalGroupCode.test(groupCode)) redirect("/worship/schedules/new?message=Grupo+vocal+inválido.");
   if(instrumentalGroupId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(instrumentalGroupId)) redirect("/worship/schedules/new?message=Grupo+instrumental+inválido.");
   const themes=csv(String(formData.get("themes")??""));
   const notes=String(formData.get("notes")??"").trim()||null;

@@ -10,14 +10,13 @@ export function SongLinkResolver({
   artist?:string|null;
   current:{youtube?:string|null;spotify?:string|null;appleMusic?:string|null;deezer?:string|null};
 }){
-  const [reference,setReference]=useState(current.spotify||current.youtube||current.appleMusic||current.deezer||"");
   const [resolved,setResolved]=useState<any>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   async function resolve(){
     setBusy(true);setError("");setResolved(null);
     try{
-      const r=await fetch("/api/worship/resolve-song-links?url="+encodeURIComponent(reference),{cache:"no-store"});
+      const r=await fetch("/api/worship/resolve-song-links?title="+encodeURIComponent(title)+"&artist="+encodeURIComponent(artist??""),{cache:"no-store"});
       const body=await r.json();
       if(!r.ok){setError(body.error||"Não foi possível resolver os links.");return}
       setResolved(body);
@@ -27,9 +26,8 @@ export function SongLinkResolver({
   const q=encodeURIComponent([title,artist].filter(Boolean).join(" "));
   return <div className="card form-grid" style={{marginTop:16}}>
     <p className="eyebrow">DESCOBRIR LINKS</p>
-    <p className="muted small">Cole um link conhecido de Spotify, YouTube, Apple Music ou outra plataforma suportada. O portal procura equivalentes; reveja antes de gravar.</p>
-    <div className="field"><label>Link de referência</label><input type="url" value={reference} onChange={e=>setReference(e.target.value)} placeholder="https://..."/></div>
-    <div className="button-row"><button type="button" className="button" onClick={resolve} disabled={busy||!reference}>{busy?"A procurar…":"Procurar equivalentes"}</button><a className="button" href={"https://www.google.com/search?q="+q+"+site%3Acifraclub.com.br"} target="_blank" rel="noreferrer">Pesquisar cifra</a><a className="button" href={"https://www.google.com/search?q="+q+"+letra"} target="_blank" rel="noreferrer">Pesquisar letra</a></div>
+    <p className="muted small">Consulta Spotify, Apple Music e Deezer pelo título e artista registados. Revê os resultados antes de guardar.</p>
+    <div className="button-row"><button type="button" className="button" onClick={resolve} disabled={busy||!artist}>{busy?"A procurar…":"Procurar equivalentes"}</button><a className="button" href={"https://www.google.com/search?q="+q+"+site%3Acifraclub.com.br"} target="_blank" rel="noreferrer">Pesquisar cifra</a><a className="button" href={"https://www.google.com/search?q="+q+"+letra"} target="_blank" rel="noreferrer">Pesquisar letra</a></div>
     {error&&<div className="notice warn">{error}</div>}
     {resolved?.ok&&<form action={saveResolvedWorshipSongLinks} className="form-grid">
       <input type="hidden" name="songId" value={songId}/>

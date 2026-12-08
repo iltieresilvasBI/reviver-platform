@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {Music2, Search, ChevronDown, Clock3, Plus, SlidersHorizontal} from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { worshipSongResources } from "@/lib/worship-song-resources";
+import { songResourceFormNames,worshipSongResources } from "@/lib/worship-song-resources";
 import { getAccessContext } from "@/lib/auth";
 import {
   archiveWorshipSong,createWorshipSong,setWorshipSongVisibility,updateWorshipSong
@@ -232,7 +232,10 @@ export default async function WorshipRepertoirePage({
             <div className="grid grid-3"><div className="field"><label>Composição</label><input name="compositionTitle" defaultValue={song.composition_title??song.title}/></div><div className="field"><label>Versão / arranjo</label><input name="versionName" defaultValue={song.version_name??""}/></div><div className="field"><label>Temas</label><input name="themes" defaultValue={themes.join(", ")}/></div></div><div className="field"><label>Tipo de culto / pasta</label><input name="serviceTypes" defaultValue={serviceTypes.join(", ")} placeholder="Domingo, Ceia, Jovens"/></div>
             <div className="grid grid-3"><div className="field"><label>Tom original</label><input name="originalKey" defaultValue={song.original_key??""}/></div><div className="field"><label>Tom recomendado</label><input name="recommendedKey" defaultValue={song.recommended_key??song.default_key??""}/></div><div className="field"><label>BPM</label><input name="bpm" type="number" min="30" max="300" defaultValue={song.bpm??""}/></div></div>
             <input type="hidden" name="defaultKey" value={song.default_key??""}/>
-            <div className="grid grid-3"><div className="field"><label>YouTube</label><input name="youtubeUrl" type="url" defaultValue={song.youtube_url??""}/></div><div className="field"><label>Spotify</label><input name="spotifyUrl" type="url" defaultValue={song.spotify_url??""}/></div><div className="field"><label>Apple Music</label><input name="appleMusicUrl" type="url" defaultValue={song.apple_music_url??""}/></div><div className="field"><label>Deezer</label><input name="deezerUrl" type="url" defaultValue={song.deezer_url??""}/></div><div className="field"><label>Cifra</label><input name="chordUrl" type="url" defaultValue={song.chord_url??""}/></div><div className="field"><label>Letra</label><input name="lyricsUrl" type="url" defaultValue={song.lyrics_url??""}/></div></div>
+            <div className="grid grid-3">{worshipSongResources(song).map(({field,label,href,isSearch})=><div className="field" key={field}>
+              <label htmlFor={song.id+"-"+field}>{label}{isSearch?" · pesquisa":""}</label>
+              <input id={song.id+"-"+field} name={songResourceFormNames[field]} type="url" defaultValue={href}/>
+            </div>)}</div>
             <div className="field"><label>Notas e preparação</label><textarea name="notes" defaultValue={song.notes??""}/></div>
             <button className="button primary">Guardar alterações</button>
           </form>

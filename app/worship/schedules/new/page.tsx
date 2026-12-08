@@ -5,6 +5,7 @@ import {getAccessContext} from "@/lib/auth";
 import {getWhatsAppConfigStatus} from "@/lib/whatsapp";
 import {formatWorshipDateTime,worshipDateKey,worshipResponseStatus} from "@/lib/worship-schedule";
 import {createScheduleAndContinue,fillScheduleGroup,removePendingParticipant} from "./actions";
+import {listVocalGroups,vocalRole} from "@/lib/worship-groups";
 import {WorshipGroupSelection} from "./group-selection";
 import {
   assignWorshipMember,
@@ -32,11 +33,6 @@ function roleLabel(value:string|null|undefined){
   return roles.find(([id])=>id===value)?.[1]??value??"Função";
 }
 
-function selectVocalRole(roles:string[]){
-  if(roles.includes("cantor_principal")) return "cantor_principal";
-  return roles.includes("backing_vocal")?"backing_vocal":null;
-}
-
 function tabHref(schedule:string|undefined,step:string){
   return schedule?"/worship/schedules/new?schedule="+schedule+"&step="+step:"/worship/schedules/new?step="+step;
 }
@@ -61,28 +57,29 @@ export default async function NewWorshipSchedulePage({
     </AppShell>;
   }
 
-  const [{data:allProfiles},{data:allDirectory},{data:fixedGroups},{data:fixedMembers},{data:preRegistered},{data:pendingInstrumentalists}]=await Promise.all([
+  const [{data:allProfiles},{data:allDirectory},{data:fixedGroups},{data:fixedMembers},{data:preRegistered},{data:pendingInstrumentalists},vocalGroups]=await Promise.all([
     ctx.supabase.from("worship_member_profiles").select("membership_id,group_code,roles,active").eq("active",true),
     ctx.supabase.rpc("worship_member_directory"),
     ctx.supabase.from("worship_instrument_groups").select("id,name").eq("active",true).order("name"),
     ctx.supabase.from("worship_instrument_group_members").select("group_id,membership_id,instrument"),
     ctx.supabase.from("ministry_person_assignments").select("group_code,roles,active,ministry_people!inner(id,full_name,linked_user_id,active)").eq("network_id",network?.id??"00000000-0000-0000-0000-000000000000").eq("active",true).eq("ministry_people.active",true),
-    ctx.supabase.from("worship_instrument_group_people").select("group_id,person_id,instrument,ministry_people!inner(full_name,linked_user_id,active)").eq("ministry_people.active",true).is("ministry_people.linked_user_id",null)
+    ctx.supabase.from("worship_instrument_group_people").select("group_id,person_id,instrument,ministry_people!inner(full_name,linked_user_id,active)").eq("ministry_people.active",true).is("ministry_people.linked_user_id",null),
+    listVocalGroups(ctx.supabase)
   ]);
   const previewPerson=new Map((allDirectory??[]).map((person:any)=>[person.membership_id,person]));
-  const vocalPreview:Record<string,{id:string;name:string;role:string;ready:boolean}[]>={A:[],B:[],C:[],D:[]};
+  const vocalPreview:Record<string,{id:string;name:string;role:string;ready:boolean}[]>=Object.fromEntries(vocalGroups.map(group=>[group.code,[]]));
   for(const p of allProfiles??[]){
     if(!p.group_code||!vocalPreview[p.group_code]) continue;
     const m=previewPerson.get(p.membership_id) as any;
     if(m?.status!=="active") continue;
-    const role=selectVocalRole(p.roles??[]);
+    const role=vocalRole(p.roles??[]);
     if(role) vocalPreview[p.group_code].push({id:p.membership_id,name:m.display_name||m.email||"Integrante",role:roleLabel(role),ready:true});
   }
   for(const entry of preRegistered??[]){
     if(!entry.group_code||!vocalPreview[entry.group_code]) continue;
     const person=Array.isArray(entry.ministry_people)?entry.ministry_people[0]:entry.ministry_people;
     if(!person||person.linked_user_id) continue;
-    const role=selectVocalRole(entry.roles??[]);
+    const role=vocalRole(entry.roles??[]);
     if(role) vocalPreview[entry.group_code].push({id:person.id,name:person.full_name||"Integrante",role:roleLabel(role),ready:false});
   }
   const instrumentPreview=(fixedGroups??[]).map(g=>({
@@ -190,7 +187,7 @@ export default async function NewWorshipSchedulePage({
   return <AppShell title="Nova escala" active="/worship/schedules/new" email={ctx.email} variant="worship-leader" showRoleSwitcher={canLead} isGeneralAdmin={ctx.isAdmin}>
     {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
     <div className="button-row" style={{marginBottom:18}}>
-      <Link className="button" href="/worship">← Voltar às escalas</Link>
+      <Link className="button" href="/worship">← Voltar às escalas</Link>{!schedule&&<Link className="button" href="/worship/rotacao/lote">Criar escalas em lote</Link>}
       {schedule&&<span className="pill gold">{schedule.publication_state==="published"?"Publicada":schedule.publication_state==="approved"?"Aprovada":"Rascunho"}</span>}
     </div>
 
@@ -219,7 +216,7 @@ export default async function NewWorshipSchedulePage({
         <div className="grid grid-2">
           <div className="field"><label>Tipo de culto</label><select name="serviceType" required defaultValue=""><option value="" disabled>Selecionar</option>{["Culto de domingo","Ceia","Jovens","Mulheres","Homens","Kids","Vigília","Oração","Evangelístico","Conferência","Especial"].map(x=><option key={x}>{x}</option>)}</select></div>
           </div>
-        <WorshipGroupSelection vocals={vocalPreview} instruments={instrumentPreview}/>
+        <WorshipGroupSelection vocals={vocalPreview} groups={vocalGroups} instruments={instrumentPreview}/>
         <div className="grid grid-2">
           <div className="field"><label>Data e hora</label><input name="startsAt" type="datetime-local" required/></div>
           <div className="field"><label>Hora de chegada</label><input name="callTime" type="datetime-local"/></div>

@@ -42,7 +42,7 @@ export function AppShell({title,eyebrow="REVIVER PLATFORM",active,email,variant=
   const memberLinks=variant==="worship-member";
   return <div className={isWorship?"app-shell worship-shell":"app-shell"}>
     <aside className="sidebar">
-      <div><div className="worship-brand"><div className="brand-mark">R</div><div><p className="eyebrow">{isWorship?"IGREJA REVIVER":eyebrow}</p><h2 className="sidebar-title">Reviver</h2></div></div>
+      <div><Link className="worship-brand portal-home-link" href="/dashboard" aria-label="Voltar ao início do portal"><div className="brand-mark" aria-hidden="true">R</div><div><p className="eyebrow">{isWorship?"IGREJA REVIVER":eyebrow}</p><h2 className="sidebar-title">Reviver</h2></div></Link>
         {isGeneralAdmin&&<div className="worship-admin-identity"><ShieldCheck size={16}/> Administrador Geral</div>}
         {canSwitch&&<nav className="worship-role-switch worship-sidebar-switch" aria-label="Modo de navegação"><Link href="/worship" aria-current={currentWorshipView==="manager"?"page":undefined} className={currentWorshipView==="manager"?"active":""}>Gestor</Link><Link href="/worship?view=mine" aria-current={currentWorshipView==="member"?"page":undefined} className={currentWorshipView==="member"?"active":""}>Integrante</Link></nav>}
         {isWorship&&<p className="worship-nav-caption">{variant==="worship-leader"?"ORGANIZAÇÃO":"MINHA PARTICIPAÇÃO"}</p>}

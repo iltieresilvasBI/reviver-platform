@@ -1,3 +1,5 @@
+import {isResourceSearch} from "@/lib/worship-song-resources";
+
 const lisbonDay = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Lisbon",
   year: "numeric",
@@ -46,7 +48,7 @@ export function worshipSongResources(song: SongResources | undefined) {
     try {
       const url = new URL(value);
       if ((url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password) {
-        return [{ label, href: url.href }];
+        return [{ label: isResourceSearch(url.href)?"Pesquisar "+label:label, href: url.href }];
       }
     } catch {
       return [];

@@ -210,6 +210,9 @@ body[data-worship-theme="dark"] .worship-shell{
 }
 .worship-shell .sidebar{background:var(--surface);padding:26px 15px 20px;box-shadow:4px 0 25px rgba(32,38,86,.025);z-index:5}
 .worship-shell .worship-brand{display:flex;align-items:center;gap:12px;padding:0 12px 24px}
+.portal-home-link{display:block;color:inherit;width:fit-content}
+.portal-home-link:hover .sidebar-title{text-decoration:underline;text-underline-offset:.18em}
+.portal-home-link:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:8px}
 .worship-shell .brand-mark{margin:0;width:42px;height:42px;border-radius:13px;background:#4249a8;color:#fff;box-shadow:0 8px 18px rgba(76,84,181,.18);flex-shrink:0}
 .worship-shell .sidebar-title{font-size:23px;margin:1px 0 0;letter-spacing:-.04em}
 .worship-shell .worship-brand .eyebrow{font-size:9px;letter-spacing:.13em;margin:0;color:var(--muted)}

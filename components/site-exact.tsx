@@ -1,4 +1,5 @@
 'use client';
+import {worshipSongResources} from '@/lib/worship-song-resources';
 import {createContext,useContext,useEffect,useState,type FormEvent} from 'react';
 import {Menu, X, Play, CalendarDays, Clock3, MapPin, Music2, Users, BookOpen, Heart, Sparkles, Mail, Phone, Camera, Globe, Video, ExternalLink} from 'lucide-react';
 import {site,networks,categories,videoCategories,demoEvents,demoCampaigns,demoNews,demoVideos,type EventItem,type Video as VideoItem,type CampaignItem,type NewsItem} from '@/lib/site-static';
@@ -82,7 +83,7 @@ function usePublicRepertoire(){
   useEffect(()=>{let active=true;fetch('/api/public/worship-repertoire').then(r=>r.ok?r.json():Promise.reject()).then(x=>{if(active)setData({songs:x.songs||[],repertoires:x.repertoires||[]})}).catch(()=>{}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[]);
   return {...data,loading};
 }
-function RepertoireLinks({song}:{song:PublicSong}){return <div className="hero-actions">{song.youtube_url&&<a className="button secondary" href={song.youtube_url} target="_blank" rel="noopener noreferrer">YouTube</a>}{song.spotify_url&&<a className="button secondary" href={song.spotify_url} target="_blank" rel="noopener noreferrer">Spotify</a>}{song.apple_music_url&&<a className="button secondary" href={song.apple_music_url} target="_blank" rel="noopener noreferrer">Apple Music</a>}{song.deezer_url&&<a className="button secondary" href={song.deezer_url} target="_blank" rel="noopener noreferrer">Deezer</a>}{song.chord_url&&<a className="button secondary" href={song.chord_url} target="_blank" rel="noopener noreferrer">Cifra</a>}{song.lyrics_url&&<a className="button secondary" href={song.lyrics_url} target="_blank" rel="noopener noreferrer">Letra</a>}</div>}
+function RepertoireLinks({song}:{song:PublicSong}){return <div className="hero-actions">{worshipSongResources(song).map(({field,label,href,isSearch})=><a key={field} className="button secondary" href={href} target="_blank" rel="noopener noreferrer">{isSearch?"Pesquisar "+label:label}</a>)}</div>}
 function ChurchRepertoire(){
   const {songs,repertoires,loading}=usePublicRepertoire();
   const [q,setQ]=useState(''); const [theme,setTheme]=useState('');

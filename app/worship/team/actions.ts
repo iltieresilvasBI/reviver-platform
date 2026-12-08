@@ -5,13 +5,13 @@ import {redirect} from "next/navigation";
 import {getAccessContext} from "@/lib/auth";
 
 const roles=["cantor_principal","backing_vocal","violao","guitarra","baixo","bateria","teclado","tecnico_som","iluminacao"] as const;
-const groups=["A","B","C","D"];
+import {listVocalGroups,suggestVocalGroups,vocalGroupCode} from "@/lib/worship-groups";
 
 function returnWith(message:string,formData?:FormData):never{
   const member=String(formData?.get("returnMemberId")??formData?.get("membershipId")??formData?.get("primaryMembershipId")??"");
   const group=String(formData?.get("returnGroup")??"");
   const pending=member.startsWith("person:");
-  const extra=(member?"&member="+encodeURIComponent(member):"")+(groups.includes(group)?"&group="+group:"");
+  const extra=(member?"&member="+encodeURIComponent(member):"")+(vocalGroupCode.test(group)?"&group="+group:"");
   redirect("/worship/team?message="+encodeURIComponent(message)+extra+(pending?"#pre-registered":member?"#members":""));
 }
 
@@ -27,7 +27,7 @@ export async function saveTeamMember(formData:FormData){
   if(!membershipId) returnWith("Seleciona um integrante.",formData);
   const groupCode=String(formData.get("groupCode")??"");
   const selected=formData.getAll("roles").map(String);
-  if(!membershipId||!selected.every(x=>roles.includes(x as typeof roles[number]))||!groups.includes(groupCode)&&groupCode!=="")
+  if(!membershipId||!selected.every(x=>roles.includes(x as typeof roles[number]))||!vocalGroupCode.test(groupCode)&&groupCode!=="")
     returnWith("Grupo ou funções inválidos.",formData);
   const {data:network}=await supabase.from("networks").select("id").eq("slug","worship").maybeSingle();
   const {data:membership}=await supabase.from("network_memberships").select("id,status")
@@ -43,7 +43,7 @@ export async function saveTeamMember(formData:FormData){
   if(error) returnWith("Não foi possível guardar: "+error.message,formData);
   revalidatePath("/worship/team");
   revalidatePath("/worship/schedules/new");
-  const groupSuffix=groups.includes(groupCode)?"&group="+groupCode:"";
+  const groupSuffix=vocalGroupCode.test(groupCode)?"&group="+groupCode:"";
   redirect("/worship/team?message="+encodeURIComponent("Integrante atualizado.")+"&member="+encodeURIComponent(membershipId)+groupSuffix+"#members");
 }
 
@@ -52,7 +52,7 @@ export async function saveDirectoryRoles(formData:FormData){
   const identity=String(formData.get("primaryMembershipId")??"");
   const group=String(formData.get("groupCode")??"");
   const selected=formData.getAll("roles").map(String);
-  if(!identity.startsWith("person:")||!selected.every(x=>roles.includes(x as typeof roles[number]))||!groups.includes(group)&&group!=="")
+  if(!identity.startsWith("person:")||!selected.every(x=>roles.includes(x as typeof roles[number]))||!vocalGroupCode.test(group)&&group!=="")
     returnWith("Grupo ou funções inválidos.",formData);
   const {error}=await supabase.rpc("save_worship_directory_roles",{
     p_person_id:identity.slice(7),p_group:group||null,p_roles:[...new Set(selected)],
@@ -89,4 +89,38 @@ export async function addManualBackup(formData:FormData){
 
 export async function removeManualBackup(formData:FormData){
   return changeManualBackup(formData,true);
+}
+
+export async function createVocalGroup(formData:FormData){
+  const supabase=await requireLeader();
+  const code=String(formData.get("code")??"").trim().toUpperCase();
+  const name=String(formData.get("name")??"").trim();
+  if(!vocalGroupCode.test(code)||name.length<2||name.length>80)
+    returnWith("Indica um código válido e um nome entre 2 e 80 caracteres.");
+  const {error}=await supabase.from("worship_vocal_groups").insert({code,name});
+  if(error) returnWith(error.code==="23505"?"Já existe um grupo com esse código ou nome.":error.message);
+  revalidatePath("/worship/team");
+  revalidatePath("/worship/rotacao");
+  revalidatePath("/worship/schedules/new");
+  redirect("/worship/team?group="+code+"&message="+encodeURIComponent("Grupo vocal criado.")+"#vocal-groups");
+}
+
+export async function applyVocalFormation(formData:FormData){
+  const supabase=await requireLeader();
+  const [groups,{data:people,error}]=await Promise.all([
+    listVocalGroups(supabase),
+    supabase.from("worship_backup_roster").select("identity,display_name,group_code,roles"),
+  ]);
+  if(error) returnWith(error.message);
+  const proposal=suggestVocalGroups(groups,people??[]).flatMap(group=>group.people
+    .filter(entry=>entry.proposed).map(({person})=>({identity:person.identity,group_code:group.code})));
+  if(JSON.stringify(proposal)!==formData.get("formation"))
+    returnWith("A equipa mudou. Volta a gerar a proposta.");
+  if(!proposal.length) returnWith("Sem novos membros para distribuir.");
+  const {error:saveError,data}=await supabase.rpc("save_worship_vocal_formation",{p_formation:proposal});
+  if(saveError) returnWith(saveError.message);
+  revalidatePath("/worship/team");
+  revalidatePath("/worship/schedules/new");
+  revalidatePath("/worship/rotacao");
+  returnWith(data+" integrantes distribuídos pelos grupos vocais.");
 }

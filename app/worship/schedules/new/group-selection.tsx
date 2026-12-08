@@ -1,9 +1,10 @@
 "use client";
+import type {VocalGroup} from "@/lib/worship-groups";
 import {useState} from "react";
 
 type Person={id:string;name:string;role:string;ready:boolean};
 type InstrumentGroup={id:string;name:string;people:Person[]};
-export function WorshipGroupSelection({vocals,instruments}:{vocals:Record<string,Person[]>;instruments:InstrumentGroup[]}){
+export function WorshipGroupSelection({vocals,groups,instruments}:{vocals:Record<string,Person[]>;groups:VocalGroup[];instruments:InstrumentGroup[]}){
  const [vocal,setVocal]=useState("");
  const [instrument,setInstrument]=useState("");
  const selected=instruments.find(g=>g.id===instrument);
@@ -13,7 +14,7 @@ export function WorshipGroupSelection({vocals,instruments}:{vocals:Record<string
        <label htmlFor="vocal-group">Grupo vocal</label>
        <select id="vocal-group" name="groupCode" value={vocal} onChange={e=>setVocal(e.target.value)}>
          <option value="">Sem grupo vocal</option>
-         {["A","B","C","D"].map(g=><option key={g} value={g}>Grupo {g}</option>)}
+         {groups.map(g=><option key={g.code} value={g.code}>{g.name}</option>)}
        </select>
      </div>
      <div className="field">
@@ -26,7 +27,7 @@ export function WorshipGroupSelection({vocals,instruments}:{vocals:Record<string
    </div>
    {(vocal||instrument)&&<div className="grid grid-2">
      {vocal&&<section className="card" aria-live="polite">
-       <strong>Vocais · Grupo {vocal}</strong>
+       <strong>Vocais · {groups.find(group=>group.code===vocal)?.name}</strong>
        {!vocals[vocal]?.length?<p className="muted small">Este grupo ainda não tem integrantes. Configura a equipa antes de publicar.</p>:
          <ul>{vocals[vocal].map((p,i)=><li key={p.id+"-"+i}>{p.name} · {p.role}{!p.ready?" (conta por ativar)":""}</li>)}</ul>}
      </section>}

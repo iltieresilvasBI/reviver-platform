@@ -1,4 +1,5 @@
 "use client";
+import {vocalGroupCode} from "@/lib/worship-groups";
 import {useMemo,useState} from "react";
 import {readSheet} from "read-excel-file/browser";
 
@@ -9,7 +10,7 @@ const fields=[
   ["email","Email"],
   ["phone","Telefone / WhatsApp"],
   ["birthDate","Data de nascimento"],
-  ["groupCode","Grupo A/B/C/D"],
+  ["groupCode","Código do grupo vocal"],
   ["roles","Funções"],
   ["instruments","Instrumentos"],
   ["vocalClassification","Classificação vocal"],
@@ -132,7 +133,7 @@ export function MinistryImportClient({ministries}:{ministries:{slug:string;name:
       const group=String(row.groupCode??"").trim().toUpperCase();
       const pref=norm(String(row.communicationPreference??""));
       const optIn=norm(String(row.communicationOptIn??""));
-      if(group&&!["A","B","C","D"].includes(group)) list.push('Grupo inválido na linha '+row.rowNumber+': "'+group+'".');
+      if(group&&!vocalGroupCode.test(group)) list.push('Grupo inválido na linha '+row.rowNumber+': "'+group+'".');
       if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) list.push('Email inválido na linha '+row.rowNumber+': "'+email+'".');
       if(phone&&(phone.length<8||phone.length>15)) list.push('Telefone inválido na linha '+row.rowNumber+'.');
       if(pref&&!["whatsapp","whats app","email","e-mail"].includes(pref)) list.push('Preferência de comunicação inválida na linha '+row.rowNumber+'.');

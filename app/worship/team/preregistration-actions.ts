@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAccessContext } from "@/lib/auth";
+import { vocalGroupCode } from "@/lib/worship-groups";
 
 const validId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
@@ -17,7 +18,7 @@ export async function setWorshipMemberAccess(formData: FormData) {
   const result = (message: string): never => {
     const params = new URLSearchParams({ message });
     if (validId.test(target)) params.set("member", personId ? "person:" + target : target);
-    if (["A", "B", "C", "D"].includes(group)) params.set("group", group);
+    if (vocalGroupCode.test(group)) params.set("group", group);
     redirect("/worship/team?" + params.toString() + (personId ? "#pre-registered" : "#members"));
   };
 

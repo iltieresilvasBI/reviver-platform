@@ -1,4 +1,6 @@
 "use server";
+import {songResourceFormNames,worshipSongResources,isResourceSearch} from "@/lib/worship-song-resources";
+import {listVocalGroups,vocalGroupCode} from "@/lib/worship-groups";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -27,7 +29,7 @@ export async function createWorshipMember(formData:FormData){
   const notes=String(formData.get("notes")??"").trim()||null;
   if(role==="leader"&&!context.isAdmin) redirect("/worship/team?message="+encodeURIComponent("Só um administrador pode conceder acesso de gestor."));
   const allowedRoles=["cantor_principal","backing_vocal","violao","guitarra","baixo","bateria","teclado","tecnico_som","iluminacao"];
-  if(!roles.every(value=>allowedRoles.includes(value))||!([null,"A","B","C","D"].includes(groupCode))) redirect("/worship/team?message="+encodeURIComponent("Grupo ou funções inválidos."));
+  if(!roles.every(value=>allowedRoles.includes(value))||(groupCode!==null&&!vocalGroupCode.test(groupCode))) redirect("/worship/team?message="+encodeURIComponent("Grupo ou funções inválidos."));
   const {data,error}=await supabase.rpc("create_worship_member_by_email",{p_email:email,p_role:role});
   if(error) redirect("/worship/team?message="+encodeURIComponent(error.message));
   const membershipId=(data as any)?.id;
@@ -95,6 +97,15 @@ export async function saveWorshipMemberProfile(formData:FormData){
   revalidatePath("/worship");
 }
 
+function songFormResources(form:FormData,title:string,artist:string|null,version_name:string|null){
+  const submitted=Object.fromEntries(Object.entries(songResourceFormNames).map(([field,name])=>{
+    const value=String(form.get(name)??"").trim();
+    return [field,isResourceSearch(value)?null:value];
+  }));
+  return Object.fromEntries(worshipSongResources({title,artist,version_name,...submitted})
+    .map(({field,href})=>[field,href]));
+}
+
 export async function createWorshipSong(formData:FormData){
   const supabase=await createClient();
   const {data}=await supabase.auth.getClaims(); const uid=data?.claims?.sub;
@@ -108,12 +119,7 @@ export async function createWorshipSong(formData:FormData){
   const recommended_key=String(formData.get("recommendedKey")??"").trim()||default_key;
   const bpmRaw=String(formData.get("bpm")??"").trim();
   const bpm=bpmRaw?Number(bpmRaw):null;
-  const youtube_url=String(formData.get("youtubeUrl")??"").trim()||null;
-  const spotify_url=String(formData.get("spotifyUrl")??"").trim()||null;
-  const apple_music_url=String(formData.get("appleMusicUrl")??"").trim()||null;
-  const deezer_url=String(formData.get("deezerUrl")??"").trim()||null;
-  const chord_url=String(formData.get("chordUrl")??"").trim()||null;
-  const lyrics_url=String(formData.get("lyricsUrl")??"").trim()||null;
+  const links=songFormResources(formData,title,artist,version_name);
   const themes=csvThemes(String(formData.get("themes")??""));
   const service_types=csvThemes(String(formData.get("serviceTypes")??""));
   const notes=String(formData.get("notes")??"").trim()||null;
@@ -122,7 +128,7 @@ export async function createWorshipSong(formData:FormData){
   const {data:duplicate}=await duplicateQuery.maybeSingle();
   if(duplicate) redirect("/worship/repertoire?message="+encodeURIComponent("Esta música já existe no repertório: "+duplicate.title+(duplicate.artist?" — "+duplicate.artist:"")));
   const {error}=await supabase.from("worship_songs").insert({
-    title,artist,composition_title,version_name,original_key,recommended_key,default_key,bpm,youtube_url,spotify_url,apple_music_url,deezer_url,chord_url,lyrics_url,themes,service_types,notes,created_by:String(uid)
+    title,artist,composition_title,version_name,original_key,recommended_key,default_key,bpm,...links,themes,service_types,notes,created_by:String(uid)
   });
   if(error) redirect("/worship/repertoire?message="+encodeURIComponent(error.message));
   revalidatePath("/worship");
@@ -142,17 +148,12 @@ export async function updateWorshipSong(formData:FormData){
   const recommended_key=String(formData.get("recommendedKey")??"").trim()||default_key;
   const bpmRaw=String(formData.get("bpm")??"").trim();
   const bpm=bpmRaw?Number(bpmRaw):null;
-  const youtube_url=String(formData.get("youtubeUrl")??"").trim()||null;
-  const spotify_url=String(formData.get("spotifyUrl")??"").trim()||null;
-  const apple_music_url=String(formData.get("appleMusicUrl")??"").trim()||null;
-  const deezer_url=String(formData.get("deezerUrl")??"").trim()||null;
-  const chord_url=String(formData.get("chordUrl")??"").trim()||null;
-  const lyrics_url=String(formData.get("lyricsUrl")??"").trim()||null;
+  const links=songFormResources(formData,title,artist,version_name);
   const themes=csvThemes(String(formData.get("themes")??""));
   const service_types=csvThemes(String(formData.get("serviceTypes")??""));
   const notes=String(formData.get("notes")??"").trim()||null;
   const {data:updated,error}=await supabase.from("worship_songs").update({
-    title,artist,composition_title,version_name,original_key,recommended_key,default_key,bpm,youtube_url,spotify_url,apple_music_url,deezer_url,chord_url,lyrics_url,themes,service_types,notes,updated_at:new Date().toISOString()
+    title,artist,composition_title,version_name,original_key,recommended_key,default_key,bpm,...links,themes,service_types,notes,updated_at:new Date().toISOString()
   }).eq("id",id).select("id").maybeSingle();
   if(error||!updated) redirect("/worship/repertoire?message="+encodeURIComponent(error?.message??"Música não alterada. Verifica as tuas permissões."));
   revalidatePath("/worship");
@@ -509,7 +510,8 @@ export async function generateWorshipRotationMonth(formData:FormData){
   const startingGroup=String(formData.get("startingGroup")??"A");
   const notes=String(formData.get("notes")??"").trim()||null;
   if(!/^\d{4}-\d{2}-01$/.test(monthStart)) redirect("/worship/rotacao?message="+encodeURIComponent("Escolhe o primeiro dia do mês."));
-  if(!["A","B","C","D"].includes(startingGroup)) redirect("/worship/rotacao?message="+encodeURIComponent("Grupo inicial inválido."));
+  const groups=(await listVocalGroups(supabase)).map(group=>group.code);
+  if(!groups.includes(startingGroup)) redirect("/worship/rotacao?message="+encodeURIComponent("Grupo inicial inválido."));
 
   const {data:slots,error:slotError}=await supabase
     .from("worship_rotation_service_slots")
@@ -531,7 +533,6 @@ export async function generateWorshipRotationMonth(formData:FormData){
   const {error:deleteError}=await supabase.from("worship_rotation_assignments").delete().eq("rotation_month_id",month.id);
   if(deleteError) redirect("/worship/rotacao?message="+encodeURIComponent(deleteError.message));
 
-  const groups=["A","B","C","D"];
   let groupIndex=groups.indexOf(startingGroup);
   const rows:any[]=[];
   for(const day of monthDateList(monthStart)){
@@ -570,7 +571,7 @@ export async function updateWorshipRotationAssignment(formData:FormData){
   const assignmentId=String(formData.get("assignmentId")??"");
   const groupCode=String(formData.get("groupCode")??"");
   const notes=String(formData.get("notes")??"").trim()||null;
-  if(!["A","B","C","D"].includes(groupCode)){
+  if(!vocalGroupCode.test(groupCode)){
     redirect("/worship/rotacao?message="+encodeURIComponent("Grupo inválido."));
   }
   const {data:updated,error}=await supabase

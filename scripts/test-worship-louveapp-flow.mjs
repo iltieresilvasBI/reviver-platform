@@ -54,8 +54,12 @@ assertHas(send,'dedupe_key:"substitution_request:"',"Outbound backup messages ar
 const {outputText}=ts.transpileModule(source("lib/worship-schedule.ts"),{
   compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}
 });
+const resourceCode=ts.transpileModule(readFileSync("lib/worship-song-resources.ts","utf8"),{
+  compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022},
+}).outputText;
+const resourcesUrl="data:text/javascript;base64,"+Buffer.from(resourceCode).toString("base64");
 const {worshipDateKey,worshipResponseStatus,worshipSongResources}=await import(
-  "data:text/javascript;base64,"+Buffer.from(outputText).toString("base64")
+  "data:text/javascript;base64,"+Buffer.from(outputText.replace("@/lib/worship-song-resources",resourcesUrl)).toString("base64")
 );
 
 assert.equal(worshipDateKey("2026-07-12T23:30:00Z"),"2026-07-13","Lisbon summer time crosses midnight");

@@ -1,3 +1,4 @@
+import {vocalGroupCode} from "@/lib/worship-groups";
 import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -54,7 +55,7 @@ function phoneValue(value:unknown){
 function groupValue(value:unknown){
   const v=String(value??"").trim().toUpperCase();
   if(!v) return null;
-  return ["A","B","C","D"].includes(v)?v:"INVALID";
+  return vocalGroupCode.test(v)?v:"INVALID";
 }
 function communicationPreferenceValue(value:unknown){
   const v=String(value??"").trim().toLowerCase();
@@ -99,7 +100,7 @@ export async function POST(request:NextRequest){
     if(birthDate==="INVALID"||joinedOn==="INVALID") validationErrors.push("Data inválida. Use AAAA-MM-DD ou DD/MM/AAAA.");
     if(email==="INVALID") validationErrors.push("Email inválido.");
     if(phone==="INVALID") validationErrors.push("Telefone inválido. Use entre 8 e 15 dígitos.");
-    if(groupCode==="INVALID") validationErrors.push("Grupo inválido. Use A, B, C ou D.");
+    if(groupCode==="INVALID") validationErrors.push("Código de grupo inválido.");
     if(communicationPreference==="INVALID") validationErrors.push("Preferência de comunicação inválida. Use WhatsApp ou Email.");
     if(communicationPreference&&communicationOptIn!==true) validationErrors.push("Para definir um canal de comunicação, a autorização de notificações deve estar ativa.");
     if(validationErrors.length){

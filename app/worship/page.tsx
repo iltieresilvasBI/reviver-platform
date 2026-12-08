@@ -253,6 +253,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
       <p>Crie uma escala, escolha a equipa e as músicas, publique e acompanhe as respostas.</p>
       <div className="button-row" style={{marginTop:18}}>
         <a className="button primary" href="/worship/schedules/new">+ Nova escala</a>
+        <Link className="button" href="/worship/rotacao/lote">Criar escalas em lote</Link>
         <a className="button" href="/worship/repertoire">Gerir músicas</a>
         <a className="button" href="/worship/team">Equipa e grupos</a>
         <a className="button" href="/worship/substitutions">Trocas</a>

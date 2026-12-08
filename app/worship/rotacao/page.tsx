@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import {listVocalGroups} from "@/lib/worship-groups";
 import { getAccessContext } from "@/lib/auth";
 import { createRotationServiceSlot,deleteRotationServiceSlot,generateWorshipRotationMonth,materializeWorshipRotationMonth,updateWorshipRotationAssignment } from "../actions";
 
@@ -18,9 +19,10 @@ export default async function WorshipRotationPage({searchParams}:{searchParams:P
   const canLead=ctx.isAdmin||(membership?.status==="active"&&membership?.role==="leader");
   if(!canRead) return <AppShell title="Rotação do Louvor" active="/worship/rotacao" email={ctx.email} variant={canLead?"worship-leader":"worship-member"} showRoleSwitcher={canLead} isGeneralAdmin={ctx.isAdmin}><div className="empty">Acesso reservado ao Ministério de Louvor.</div></AppShell>;
 
-  const [{data:slots},{data:months}]=await Promise.all([
+  const [{data:slots},{data:months},groups]=await Promise.all([
     ctx.supabase.from("worship_rotation_service_slots").select("*").order("weekday").order("service_time").order("sort_order"),
-    ctx.supabase.from("worship_rotation_months").select("*").order("month_start",{ascending:false}).limit(12)
+    ctx.supabase.from("worship_rotation_months").select("*").order("month_start",{ascending:false}).limit(12),
+    listVocalGroups(ctx.supabase)
   ]);
 
   const selectedMonthId=(qs.month??months?.[0]?.id??"").trim();
@@ -30,26 +32,28 @@ export default async function WorshipRotationPage({searchParams}:{searchParams:P
 
   const slotById=new Map((slots??[]).map((s:any)=>[s.id,s]));
   const selectedMonth=(months??[]).find((m:any)=>m.id===selectedMonthId);
-  const load={A:0,B:0,C:0,D:0} as Record<string,number>;
+  const load:Record<string,number>=Object.fromEntries(groups.map(group=>[group.code,0]));
   for(const a of assignments??[]) load[a.group_code]=(load[a.group_code]??0)+1;
-  const max=Math.max(...Object.values(load),0);
-  const min=Math.min(...Object.values(load),0);
+  const max=Math.max(...Object.values(load));
+  const min=Math.min(...Object.values(load));
   const balanced=(assignments??[]).length===0?true:max-min<=1;
 
-  return <AppShell title="Rotação A/B/C/D" active="/worship/rotacao" email={ctx.email} variant={canLead?"worship-leader":"worship-member"} showRoleSwitcher={canLead} isGeneralAdmin={ctx.isAdmin}>
+  return <AppShell title="Rotação do Louvor" active="/worship/rotacao" email={ctx.email} variant={canLead?"worship-leader":"worship-member"} showRoleSwitcher={canLead} isGeneralAdmin={ctx.isAdmin}>
     <div className="button-row" style={{marginBottom:18}}>
       <Link className="button" href="/worship">← Ministério de Louvor</Link>
+      {canLead&&<Link className="button primary" href="/worship/rotacao/lote">Criar escalas para 4 meses</Link>}
+      {canLead&&<Link className="button" href="/worship/team#vocal-groups">Abrir grupos vocais</Link>}
     </div>
     {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
 
     <section className="hero-card">
       <p className="eyebrow">ROTAÇÃO MENSAL</p>
       <h2>Planeia os cultos antes de criar as escalas.</h2>
-      <p>Define os horários semanais reais, escolhe o mês e o grupo inicial. O sistema distribui A→B→C→D em ordem cronológica e mostra a carga de cada grupo antes de publicar o plano como escalas.</p>
+      <p>Define os horários semanais reais, escolhe o mês e o grupo inicial. O sistema distribui os grupos em ordem cronológica e mostra a carga de cada grupo antes de publicar o plano como escalas.</p>
     </section>
 
     <div className="grid grid-4" style={{marginTop:18}}>
-      {["A","B","C","D"].map(g=><article className="card metric" key={g}><span>Grupo {g}</span><strong>{load[g]??0}</strong><small>cultos no plano</small></article>)}
+      {groups.map(g=>canLead?<Link className="card metric" key={g.code} href={"/worship/team?group="+g.code+"#group-members"}><span>{g.name}</span><strong>{load[g.code]??0}</strong><small>cultos no plano</small></Link>:<article className="card metric" key={g.code}><span>{g.name}</span><strong>{load[g.code]??0}</strong><small>cultos no plano</small></article>)}
     </div>
     <div className={balanced?"notice":"notice warn"} style={{marginTop:14}}>
       {balanced?"Distribuição equilibrada: diferença máxima de 1 culto entre grupos.":"A distribuição deste plano está desequilibrada. Revê o grupo inicial ou os cultos configurados."}
@@ -84,7 +88,7 @@ export default async function WorshipRotationPage({searchParams}:{searchParams:P
       <form action={generateWorshipRotationMonth} className="card form-grid">
         <div className="grid grid-3">
           <div className="field"><label>Primeiro dia do mês</label><input name="monthStart" type="date" required/></div>
-          <div className="field"><label>Grupo inicial</label><select name="startingGroup">{["A","B","C","D"].map(g=><option key={g}>{g}</option>)}</select></div>
+          <div className="field"><label>Grupo inicial</label><select name="startingGroup">{groups.map(g=><option key={g.code} value={g.code}>{g.name}</option>)}</select></div>
           <div className="field"><label>Notas</label><input name="notes" placeholder="Observações do mês"/></div>
         </div>
         <button className="button primary">Gerar plano em rascunho</button>
@@ -113,7 +117,7 @@ export default async function WorshipRotationPage({searchParams}:{searchParams:P
           </div>
           {canLead&&<form action={updateWorshipRotationAssignment} className="button-row">
             <input type="hidden" name="assignmentId" value={a.id}/>
-            <select name="groupCode" defaultValue={a.group_code} className="inline-input">{["A","B","C","D"].map(g=><option key={g}>{g}</option>)}</select>
+            <select name="groupCode" defaultValue={a.group_code} className="inline-input">{groups.map(g=><option key={g.code} value={g.code}>{g.name}</option>)}</select>
             <input name="notes" defaultValue={a.notes??""} className="inline-input" placeholder="Motivo opcional"/>
             <button className="button">Ajustar</button>
           </form>}

@@ -54,6 +54,7 @@ export default async function BandRotationPage({
     <div className="button-row" style={{marginBottom:18}}>
       <Link className="button" href="/worship">← Louvor</Link>
       <Link className="button" href="/worship/substitutions">Substituições</Link>
+      <Link className="button" href="/worship/instrument-groups?formation=band#band-formation">Gerar combinações de banda</Link>
     </div>
 
     <section className="hero-card">
