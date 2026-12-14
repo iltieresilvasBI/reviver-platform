@@ -6,7 +6,7 @@ import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 const wrap=tag=>({children,...props})=>React.createElement(tag,props,children);
 let owner=true,accesses=[],scenario="future";
-const service={id:"svc",title:"Culto de teste",starts_at:"2035-02-11T10:00:00Z",publication_state:"published",group_code:"C",status:"planned"};
+const service={id:"svc",title:"Culto de teste",starts_at:"2035-02-11T10:00:00Z",publication_state:"published",group_code:"C",instrumental_group_id:"band",status:"planned"};
 const old={...service,starts_at:new Date(Date.now()-86400000).toISOString(),status:"completed"};
 const seats=[
  {id:"min",membership_id:"m1",role:"ministro",attendance_status:"assigned",worship_assignment_responses:[{response_status:"confirmed"}]},
@@ -20,7 +20,10 @@ function query(table){
     switch(table){
       case "worship_schedules":return {data:scenario==="empty"?[]:scenario==="past"?(flags.past?[old]:[]):flags.past?[]:[service]};
       case "worship_backup_roster":return {data:[...seats.map((s,i)=>({membership_id:s.membership_id,display_name:"Voz "+i})),{membership_id:"m4",display_name:"Reserva"}]};
-      case "worship_schedule_members":return {data:seats};
+      case "worship_vocal_groups":return {data:{code:"C",name:"Grupo Vocal C"}};
+      case "worship_instrument_groups":return {data:{id:"band",name:"B-4"}};
+      case "worship_schedule_members":return {data:[...seats,{id:"drum",membership_id:"m5",role:"bateria",attendance_status:"assigned"}]};
+      case "worship_schedule_pending_people":return {data:[{person_id:"p6",role:"teclado",ministry_people:{full_name:"Pianista de teste"}}]};
       case "worship_substitution_requests":return {data:scenario==="pending"?[{assignment_id:"back",status:"requested"}]:[]};
       default:return {data:[]};
     }
@@ -28,7 +31,7 @@ function query(table){
   const chain={
     select(){return chain},eq(){return chain},neq(){return chain},gte(){return chain},
     lte(k){if(k==="starts_at")flags.past=true;return chain},gt(){return chain},not(){return chain},
-    in(){return chain},order(){return chain},limit(){return chain},
+    in(){return chain},order(){return chain},limit(){return chain}, maybeSingle(){return chain},
     then(ok,err){return Promise.resolve(get()).then(ok,err)},
   };
   return chain;
@@ -54,6 +57,12 @@ vm.runInNewContext(outputText,{exports:cjs.exports,module:cjs,URLSearchParams,re
 const Page=cjs.exports.default;
 const render=async()=>renderToStaticMarkup(await Page({searchParams:Promise.resolve({})}));
 let html=await render();
+assert.match(html,/Panorama da escala/);
+assert.match(html,/Grupo Vocal C/);
+assert.match(html,/B-4/);
+assert.match(html,/Pianista de teste/);
+assert.match(html,/Piano/);
+assert.match(html,/Bateria/);
 assert.match(html,/2 de 3 vozes confirmadas/);
 assert.match(html,/Vaga sem titular/);
 assert.match(html,/Em aberto|Vaga em aberto/);

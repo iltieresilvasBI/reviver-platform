@@ -8,3 +8,12 @@
 .blocks li{padding:8px 12px;border-radius:10px;background:#fff2d6;color:#60400e;display:grid;gap:4px}
 .row p{margin:.3rem 0 0}
 @media(max-width:520px){.hero,.row,.invite{border-radius:14px}.selector button,.invite button{width:100%}}
+.overviewGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.overviewCard{border:1px solid #dce8e2;border-radius:16px;padding:14px;background:#f6faf8;min-width:0}
+.overviewCard h4{margin:.35rem 0 .65rem;font-size:1.2rem;color:#073846}
+.overviewList{list-style:none;padding:0;margin:0}
+.overviewList li{border-top:1px solid #dce8e2;padding:8px 0;display:grid;grid-template-columns:minmax(5.5rem,33%) minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
+.overviewList li>span,.overviewList small{color:#405c55;font-size:.82rem}
+.overviewList strong,.overviewList small{display:block}
+.overviewList small{font-weight:400;margin-top:2px}
+@media(max-width:640px){.overviewGrid{grid-template-columns:minmax(0,1fr)}}

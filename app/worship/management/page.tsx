@@ -11,6 +11,9 @@ import styles from "./panel.module.css";
 
 type Candidate={membership_id:string;display_name:string;group_code:string|null;source:"same_group"|"backup";last_sang:string|null};
 const roleNames:Record<string,string>={ministro:"Ministro",cantor_principal:"Vocalista",backing_vocal:"Back vocal"};
+const instrumentRoles=["teclado","guitarra","bateria","baixo","violao"] as const;
+const instrumentNames:Record<string,string>={teclado:"Piano",guitarra:"Guitarra",bateria:"Bateria",baixo:"Baixo",violao:"Violão"};
+const isVocal=(role:string)=>vocalRoles.some(x=>x===role);
 const rank=(role:string)=>vocalRoles.indexOf(role as typeof vocalRoles[number]);
 
 export default async function WorshipManagement({searchParams}:{searchParams:Promise<{schedule?:string;message?:string}>}){
@@ -20,9 +23,9 @@ export default async function WorshipManagement({searchParams}:{searchParams:Pro
   const now=new Date();
   const recent=new Date(now.getTime()-45*86400000).toISOString();
   const [{data:recentServices,error:pastError},{data:upcomingServices,error:futureError}]=await Promise.all([
-    ctx.supabase.from("worship_schedules").select("id,title,starts_at,group_code,publication_state,status").gte("starts_at",recent)
+    ctx.supabase.from("worship_schedules").select("id,title,starts_at,group_code,instrumental_group_id,publication_state,status").gte("starts_at",recent)
       .lte("starts_at",now.toISOString()).eq("publication_state","published").neq("status","cancelled").order("starts_at",{ascending:false}).limit(26),
-    ctx.supabase.from("worship_schedules").select("id,title,starts_at,group_code,publication_state,status").gt("starts_at",now.toISOString())
+    ctx.supabase.from("worship_schedules").select("id,title,starts_at,group_code,instrumental_group_id,publication_state,status").gt("starts_at",now.toISOString())
       .neq("status","cancelled").order("starts_at").limit(80),
   ]);
   const scheduleList=[...(upcomingServices??[]),...(recentServices??[])];
@@ -32,16 +35,26 @@ export default async function WorshipManagement({searchParams}:{searchParams:Pro
   const published=selected?.publication_state==="published";
   const empty={data:[],error:null};
   const availabilityQuery=ctx.supabase.from("worship_member_unavailability").select("membership_id,starts_on,ends_on").order("starts_on").limit(100);
-  const [roster,blocks,assignments,preregistered]=await Promise.all([
+  const [roster,blocks,assignments,preregistered,vocalGroup,bandGroup]=await Promise.all([
     ctx.supabase.from("worship_backup_roster").select("membership_id,display_name,group_code").not("membership_id","is",null),
     selected?availabilityQuery.lte("starts_on",day).gte("ends_on",day):availabilityQuery.gte("ends_on",worshipDateKey(now)),
-    selected?ctx.supabase.from("worship_schedule_members").select("id,membership_id,role,attendance_status,worship_assignment_responses(response_status)").eq("schedule_id",selected.id).in("role",[...vocalRoles]):empty,
-    selected?ctx.supabase.from("worship_schedule_pending_people").select("person_id,role,ministry_people!inner(full_name)").eq("schedule_id",selected.id).in("role",[...vocalRoles]):empty,
+    selected?ctx.supabase.from("worship_schedule_members").select("id,membership_id,role,attendance_status,worship_assignment_responses(response_status)").eq("schedule_id",selected.id).in("role",[...vocalRoles,...instrumentRoles]):empty,
+    selected?ctx.supabase.from("worship_schedule_pending_people").select("person_id,role,ministry_people!inner(full_name)").eq("schedule_id",selected.id).in("role",[...vocalRoles,...instrumentRoles]):empty,
+    selected?.group_code?ctx.supabase.from("worship_vocal_groups").select("name").eq("code",selected.group_code).maybeSingle():{data:null,error:null},
+    selected?.instrumental_group_id?ctx.supabase.from("worship_instrument_groups").select("name").eq("id",selected.instrumental_group_id).maybeSingle():{data:null,error:null},
   ]);
   const names=new Map((roster.data??[]).map(r=>[r.membership_id,r.display_name]));
   const unavailable=new Set((blocks.data??[]).map(r=>r.membership_id));
-  const voices=(assignments.data??[]).slice().sort((a,b)=>rank(a.role)-rank(b.role));
-  const total=voices.length+(preregistered.data??[]).length;
+  const voices=(assignments.data??[]).filter(a=>isVocal(a.role)).sort((a,b)=>rank(a.role)-rank(b.role));
+  const pendingVoice=(preregistered.data??[]).filter(a=>isVocal(a.role));
+  const pendingName=(a:(typeof pendingVoice)[number])=>(Array.isArray(a.ministry_people)?a.ministry_people[0]:a.ministry_people)?.full_name??"Integrante";
+  const total=voices.length+pendingVoice.length;
+  const overviewRows=[
+    ...(assignments.data??[]).map(a=>({key:a.id,name:names.get(a.membership_id)??"Integrante",role:a.role,pending:false})),
+    ...(preregistered.data??[]).map(a=>({key:a.person_id+a.role,name:pendingName(a),role:a.role,pending:true})),
+  ];
+  const overviewVoices=overviewRows.filter(a=>isVocal(a.role)).sort((a,b)=>rank(a.role)-rank(b.role)||a.name.localeCompare(b.name,"pt"));
+  const slots=instrumentRoles.map(role=>({role,names:overviewRows.filter(a=>a.role===role)}));
   const ids=voices.map(a=>a.id);
   const requests=ids.length?await ctx.supabase.from("worship_substitution_requests")
     .select("id,assignment_id,proposed_membership_id,status,created_at").in("assignment_id",ids).order("created_at",{ascending:false}):empty;
@@ -67,13 +80,36 @@ export default async function WorshipManagement({searchParams}:{searchParams:Pro
         <Link className="button" href="/worship">Voltar ao Louvor</Link>
       </section>
       {qs.message&&<p className="notice" role="status">{qs.message}</p>}
-      {(pastError||futureError||roster.error||blocks.error||assignments.error||preregistered.error||requests.error)&&
+      {(pastError||futureError||roster.error||blocks.error||assignments.error||preregistered.error||requests.error||vocalGroup.error||bandGroup.error)&&
         <p className="notice warn" role="status">Não foi possível carregar todos os dados. Atualize antes de tomar uma decisão.</p>}
       {scheduleList.length>0&&<form className={"card "+styles.selector} method="get">
         <div className="field"><label htmlFor="management-service">Escolher culto</label><select name="schedule" id="management-service" defaultValue={selected?.id}>
           {scheduleList.map(s=><option key={s.id} value={s.id}>{formatWorshipDateTime(s.starts_at)} · {s.title}{s.group_code?" · Grupo "+s.group_code:""}{s.publication_state!=="published"?" · Rascunho":""}</option>)}
         </select></div><button className="button primary">Ver culto</button>
       </form>}
+      {selected&&<section className="card" aria-labelledby="schedule-overview-title">
+        <p className="eyebrow">COMPOSIÇÃO DO CULTO</p>
+        <h3 id="schedule-overview-title">Panorama da escala</h3>
+        <p className="muted">{formatWorshipDateTime(selected.starts_at)} · {selected.title} · {published?"Publicada":selected.publication_state==="approved"?"Aprovada":"Rascunho"}</p>
+        {assignments.error||preregistered.error||roster.error?<p className="notice warn">Não foi possível carregar a composição completa. Atualize antes de conferir os lugares.</p>:
+          <div className={styles.overviewGrid}>
+            <article className={styles.overviewCard} aria-label="Grupo vocal">
+              <p className="eyebrow">GRUPO VOCAL · {overviewVoices.length}/4</p>
+              <h4>{vocalGroup.data?.name??(selected.group_code?"Grupo "+selected.group_code:"Sem grupo vocal")}</h4>
+              <ul className={styles.overviewList}>
+                {overviewVoices.map(a=><li key={a.key}><span>{roleNames[a.role]??a.role}</span><strong>{a.name}{a.pending&&<small>Conta por ativar</small>}</strong></li>)}
+                {Array.from({length:Math.max(0,4-overviewVoices.length)},(_,i)=><li key={"open-"+i}><span>Vocal</span><strong>Em aberto</strong></li>)}
+              </ul>
+            </article>
+            <article className={styles.overviewCard} aria-label="Banda">
+              <p className="eyebrow">BANDA · {slots.filter(s=>s.names.length>0).length}/5 INSTRUMENTOS</p>
+              <h4>{bandGroup.data?.name??(selected.instrumental_group_id?"Banda vinculada":"Sem banda vinculada")}</h4>
+              <ul className={styles.overviewList}>
+                {slots.map(s=><li key={s.role}><span>{instrumentNames[s.role]}</span><div>{s.names.length?s.names.map(a=><strong key={a.key}>{a.name}{a.pending&&<small>Conta por ativar</small>}</strong>):<strong>Em aberto</strong>}</div></li>)}
+              </ul>
+            </article>
+          </div>}
+      </section>}
       <section className="card">
         <p className="eyebrow">DISPONIBILIDADE DA EQUIPE</p>
         <h3>{selected?"Indisponibilidades na data":"Próximas indisponibilidades"}</h3>
@@ -96,7 +132,7 @@ export default async function WorshipManagement({searchParams}:{searchParams:Pro
           const status=pending?"Aguardando substituto":isOpen?"Vaga em aberto":request?.status==="approved"?"Substituição confirmada":response(a)==="confirmed"?"Confirmado":"Aguardando resposta";
           return <div key={a.id} className={styles.row}><div><strong>{names.get(a.membership_id)??"Integrante"}</strong><p className="muted small">{roleNames[a.role]??a.role}</p></div><span className={"pill "+(isOpen?"gold":status.includes("confirmad")?"ok":"")}>{status}</span></div>;
         })}
-        {(preregistered.data??[]).map(a=><div key={a.person_id+a.role} className={styles.row}>
+        {pendingVoice.map(a=><div key={a.person_id+a.role} className={styles.row}>
           <div><strong>{(Array.isArray(a.ministry_people)?a.ministry_people[0]:a.ministry_people)?.full_name??"Integrante"}</strong><p className="muted small">{roleNames[a.role]??a.role}</p></div><span className="pill gold">Conta por ativar</span>
         </div>)}
         {Array.from({length:Math.max(0,4-total)},(_,i)=><div className={styles.row} key={"vacancy-"+i}><strong>Vaga sem titular</strong><span className="pill gold">Em aberto</span></div>)}</div>
