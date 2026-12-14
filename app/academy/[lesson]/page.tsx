@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { requireUser } from "@/lib/auth";
+import { shuffleQuizOptions } from "@/lib/academy-quiz-order";
 import { submitQuiz } from "../actions";
 
 const blockedEnglishVideoIds=new Set([
@@ -19,6 +20,16 @@ export default async function LessonPage({params,searchParams}:{params:Promise<{
     supabase.from("lesson_progress").select("status,best_score_percentage,first_completed_at").eq("user_id",userId).eq("lesson_id",lesson.id).maybeSingle()
   ]);
   const {data:options}=await supabase.rpc("get_quiz_options",{p_lesson_id:lesson.id});
+  type QuizOption = { id: string; question_id: string; label: string };
+  const optionsByQuestion = new Map<string, QuizOption[]>();
+  for (const option of (options as QuizOption[] | null) ?? []) {
+    const group = optionsByQuestion.get(option.question_id) ?? [];
+    group.push(option);
+    optionsByQuestion.set(option.question_id, group);
+  }
+  const questionsForAttempt = (questions ?? []).map(q => ({
+    ...q, options: shuffleQuizOptions(optionsByQuestion.get(q.id) ?? []),
+  }));
   const videoApproved=Boolean(
     lesson.youtube_id &&
     lesson.video_review_status==="verified" &&
@@ -45,10 +56,10 @@ export default async function LessonPage({params,searchParams}:{params:Promise<{
         <p className="muted small">Executa o exercício de forma segura, sem forçar voz, postura, audição ou equipamento.</p>
         <hr style={{border:0,borderTop:"1px solid var(--border)",margin:"22px 0"}} />
         <p className="eyebrow">QUIZ · APROVAÇÃO {lesson.pass_percentage}%</p>
-        {(questions??[]).length===0?<div className="empty">Quiz em preparação.</div>:<form action={submitQuiz} className="form-grid">
+        {questionsForAttempt.length===0?<div className="empty">Quiz em preparação.</div>:<form action={submitQuiz} className="form-grid">
           <input type="hidden" name="lessonId" value={lesson.id}/><input type="hidden" name="lessonSlug" value={lesson.slug}/>
-          {(questions??[]).map((q,i)=><div key={q.id}><strong>{i+1}. {q.prompt}</strong><div className="form-grid" style={{marginTop:10}}>
-            {(options??[]).filter((o:any)=>o.question_id===q.id).map((o:any)=><label className="quiz-option" key={o.id}><input required type="radio" name={`q_${q.id}`} value={o.id}/><span>{o.label}</span></label>)}
+          {questionsForAttempt.map((q,i)=><div key={q.id}><strong>{i+1}. {q.prompt}</strong><div className="form-grid" style={{marginTop:10}}>
+            {q.options.map((o)=><label className="quiz-option" key={o.id}><input required type="radio" name={`q_${q.id}`} value={o.id}/><span>{o.label}</span></label>)}
           </div></div>)}
           <button className="button primary" type="submit">Enviar respostas</button>
         </form>}
