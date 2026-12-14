@@ -1,4 +1,6 @@
 "use server";
+import {canReviewWorshipAvailability} from "@/lib/worship-availability-access";
+import {getAccessContext} from "@/lib/auth";
 import {vocalRoles as vocalRoleCodes} from "@/lib/worship-roles";
 
 import {revalidatePath} from "next/cache";
@@ -52,13 +54,15 @@ export async function deleteBandTemplateSlot(formData:FormData){
 }
 
 export async function autoFillBand(formData:FormData){
-  const supabase=await createClient();
+  const ctx=await getAccessContext();
+  const supabase=ctx.supabase;
   const scheduleId=String(formData.get("scheduleId")??"");
   const templateId=String(formData.get("templateId")??"");
   const returnToParticipants=formData.get("returnToParticipants")==="true";
   const bandResult=(message:string)=>redirect(returnToParticipants&&scheduleId
     ?"/worship/schedules/new?"+new URLSearchParams({schedule:scheduleId,step:"participants",message}).toString()
     :"/worship/band-rotation?"+new URLSearchParams({schedule:scheduleId,message}).toString());
+  if(!await canReviewWorshipAvailability(ctx)) bandResult("Só o Adm Geral pode preencher com base na disponibilidade da equipa.");
   const [{data:schedule,error:scheduleError},{data:slots,error:slotError},{data:profiles,error:profileError},{data:existing}]=await Promise.all([
     supabase.from("worship_schedules").select("id,starts_at").eq("id",scheduleId).maybeSingle(),
     supabase.from("worship_band_template_slots").select("role,required_count,sort_order").eq("template_id",templateId).order("sort_order"),
@@ -73,7 +77,7 @@ export async function autoFillBand(formData:FormData){
 
   const day=lisbonDate(schedule.starts_at);
   const cutoff=new Date(schedule.starts_at); cutoff.setDate(cutoff.getDate()-120);
-  const [{data:unavailability},{data:history}]=await Promise.all([
+  const [{data:unavailability,error:unavailabilityError},{data:history}]=await Promise.all([
     supabase.from("worship_member_unavailability").select("membership_id").lte("starts_on",day).gte("ends_on",day),
     supabase.from("worship_schedule_members")
       .select("membership_id,role,worship_schedules!inner(starts_at,status)")
@@ -82,6 +86,7 @@ export async function autoFillBand(formData:FormData){
       .neq("worship_schedules.status","cancelled"),
   ]);
 
+  if(unavailabilityError) bandResult("Disponibilidade indisponível. Nenhum participante foi alterado.");
   const unavailable=new Set((unavailability??[]).map((x:any)=>x.membership_id));
   const used=new Set((existing??[]).map((x:any)=>x.membership_id));
   const existingKeys=new Set((existing??[]).map((x:any)=>x.membership_id+"|"+(x.role??"")));

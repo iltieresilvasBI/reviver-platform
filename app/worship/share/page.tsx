@@ -1,4 +1,5 @@
 import {worshipRoleLabel} from "@/lib/worship-roles";
+import {canReviewWorshipAvailability} from "@/lib/worship-availability-access";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { AppShell } from "@/components/app-shell";
@@ -43,7 +44,8 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
     ]);
     assignments=a.data??[];setlist=b.data??[];rehearsal=c.data;directory=d.data??[];profiles=e.data??[];pending=f.data??[];
   }
-  const { data: responses, error: responseError } = selected?.publication_state==="published"&&assignments.length
+  const canReviewAvailability = await canReviewWorshipAvailability(ctx);
+  const { data: responses, error: responseError } = canReviewAvailability&&selected?.publication_state==="published"&&assignments.length
     ? await ctx.supabase.from("worship_assignment_responses").select("assignment_id,response_status")
       .in("assignment_id", assignments.map(assignment => assignment.id))
     : { data: [], error: null };
@@ -188,7 +190,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
             <div>
               <h3>{person?.display_name||person?.email||"Membro"}</h3>
               <p className="muted">{roleLabel(a.role)} · {channelStatus}</p>
-              {officialPublished&&!responseError&&<p className="muted small">
+              {canReviewAvailability&&officialPublished&&!responseError&&<p className="muted small">
                 Presença <span className={presence==="confirmed"?"pill ok":"pill gold"}>
                   {presence==="confirmed"?"confirmada":presence==="declined"?"indisponível":"pendente"}
                 </span>

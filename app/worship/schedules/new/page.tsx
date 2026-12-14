@@ -15,6 +15,7 @@ import {
   updateWorshipPublication
 } from "../../actions";
 import {ScheduleSongPicker} from "../../schedule-song-picker";
+import {canReviewWorshipAvailability} from "@/lib/worship-availability-access";
 import {autoFillBand} from "../../band-rotation/actions";
 import {sendScheduleWhatsApp} from "../../share/actions";
 
@@ -109,7 +110,8 @@ export default async function NewWorshipSchedulePage({
     :{data:[],error:null};
   const participants = assignments ?? [];
   const planned = pendingParticipants ?? [];
-  const participantStep = schedule && step === "participants" && participants.length > 0;
+  const canReviewAvailability = await canReviewWorshipAvailability(ctx);
+  const participantStep = canReviewAvailability && schedule && step === "participants" && participants.length > 0;
   const emptyList = { data: [], error: null };
   const date = participantStep ? worshipDateKey(schedule.starts_at) : "";
   const [{ data: responses, error: responseError }, { data: unavailable, error: availabilityError }] = participantStep
@@ -248,7 +250,7 @@ export default async function NewWorshipSchedulePage({
           </form>}
           <details>
             <summary>Distribuir instrumentos por rotatividade</summary>
-            {eligibleTemplates.length===0
+            {!canReviewAvailability?<p className="muted small">O preenchimento automático que usa disponibilidades é reservado ao Adm Geral.</p>:eligibleTemplates.length===0
               ?<p className="muted small">Ainda não existe uma combinação para este tipo de culto.</p>
               :<form action={autoFillBand} className="form-grid">
                 <input type="hidden" name="scheduleId" value={schedule.id}/>
@@ -298,12 +300,12 @@ export default async function NewWorshipSchedulePage({
                 <strong>{person?.display_name||person?.email||"Integrante"}</strong>
                 <div className="muted small">{roleLabel(assignment.role)}</div>
                 <div className="button-row" style={{marginTop:6}}>
-                  {schedule.publication_state==="published"&&!responseError&&
+                  {canReviewAvailability&&schedule.publication_state==="published"&&!responseError&&
                     <span className={status==="confirmed"?"pill ok":"pill gold"}>
                       {status==="confirmed"?"Presença confirmada":status==="declined"?"Não pode servir":"Resposta pendente"}
                     </span>
                   }
-                  {unavailableMembers.has(assignment.membership_id)&&<span className="pill gold">Indisponibilidade para esta data</span>}
+                  {canReviewAvailability&&unavailableMembers.has(assignment.membership_id)&&<span className="pill gold">Indisponibilidade para esta data</span>}
                 </div>
               </div>
               <form action={removeWorshipAssignment}>

@@ -1,4 +1,5 @@
 import {worshipRoleLabel} from "@/lib/worship-roles";
+import {canReviewWorshipAvailability} from "@/lib/worship-availability-access";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { SubmitButton } from "@/components/submit-button";
@@ -54,6 +55,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
 
   const memberView = !canLead || qs.view === "mine";
   const memberId = membership?.id;
+  const canReviewAvailability = !memberView && await canReviewWorshipAvailability(ctx);
   const now = new Date();
   const scheduleFields = "id,title,starts_at,call_time,group_code,notes,location,publication_state";
   const scheduleQuery = memberView
@@ -71,8 +73,9 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
   const upcomingSchedules = schedules ?? [];
   const scheduleIds = upcomingSchedules.map(schedule => schedule.id);
   const emptyList = { data: [], error: null };
-  const assignmentQuery = ctx.supabase.from("worship_schedule_members")
-    .select("id,schedule_id,membership_id,role,worship_assignment_responses(response_status,note)");
+  const assignmentQuery = memberView||canReviewAvailability
+    ? ctx.supabase.from("worship_schedule_members").select("id,schedule_id,membership_id,role,worship_assignment_responses(response_status,note)")
+    : ctx.supabase.from("worship_schedule_members").select("id,schedule_id,membership_id,role");
   const [{ data: assignments, error: assignmentError }, { data: scheduleSongs, error: songError }] = scheduleIds.length
     ? await Promise.all([
       (memberView ? assignmentQuery.eq("membership_id", memberId) : assignmentQuery)
@@ -83,17 +86,17 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
     ])
     : [emptyList, emptyList];
 
-  const [{data:plannedParticipants,error:plannedError},{data:managerDirectory,error:directoryError}]=!memberView&&scheduleIds.length
-    ?await Promise.all([
-      ctx.supabase.from("worship_schedule_pending_people").select("schedule_id,person_id,ministry_people!inner(full_name)").in("schedule_id",scheduleIds),
-      ctx.supabase.rpc("worship_member_directory")
-    ])
-    :[emptyList,emptyList];
+  const [{data:plannedParticipants,error:plannedError},{data:managerDirectory,error:directoryError},{data:teamAvailability,error:teamAvailabilityError}]=await Promise.all([
+      !memberView&&scheduleIds.length ? ctx.supabase.from("worship_schedule_pending_people").select("schedule_id,person_id,ministry_people!inner(full_name)").in("schedule_id",scheduleIds) : emptyList,
+      !memberView&&(scheduleIds.length||canReviewAvailability) ? ctx.supabase.rpc("worship_member_directory") : emptyList,
+      canReviewAvailability ? ctx.supabase.from("worship_member_unavailability").select("id,membership_id,starts_on,ends_on")
+        .gte("ends_on",worshipDateKey(now)).order("starts_on").limit(100) : emptyList,
+    ]);
   const linkedNames=new Map<string,string>((managerDirectory??[]).map((person:{membership_id:string;display_name?:string;email?:string})=>
     [person.membership_id,person.display_name||person.email||"Integrante"]));
 
   const responseByAssignment = new Map((assignments ?? []).map(assignment => {
-    const response = assignment.worship_assignment_responses;
+    const response = (assignment as {worship_assignment_responses?: {response_status?:string;note?:string|null}|{response_status?:string;note?:string|null}[]}).worship_assignment_responses;
     return [assignment.id, Array.isArray(response) ? response[0] : response];
   }));
   const scheduleDataError = scheduleError || assignmentError || songError || plannedError || directoryError;
@@ -209,7 +212,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
 
         <details className="card" style={{marginTop:24}}>
           <summary style={{cursor:"pointer",padding:"6px 0"}}><strong>Indisponibilidades futuras</strong> <span className="muted small">— opcional, para ajudar a liderança a planear</span></summary>
-        <div id="my-availability" className="section-title"><div><p className="eyebrow">DISPONIBILIDADE</p><h2>Quando não posso servir</h2></div><span className="muted small">A liderança verá conflito ao montar a escala.</span></div>
+        <div id="my-availability" className="section-title"><div><p className="eyebrow">DISPONIBILIDADE</p><h2>Quando não posso servir</h2></div><span className="muted small">Só o Adm Geral vê as indisponibilidades da equipa.</span></div>
         <div className="grid grid-2">
           <form action={createWorshipUnavailability} className="card form-grid">
             <div className="grid grid-2">
@@ -247,9 +250,22 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         <a className="button" href="/worship/repertoire">Gerir músicas</a>
         <a className="button" href="/worship/team">Equipa e grupos</a>
         <a className="button" href="/worship/substitutions">Trocas</a>
+        {canReviewAvailability&&<a className="button" href="#team-availability">Ver disponibilidade</a>}
       </div>
     </section>
     <div className="worship-tabs" aria-label="Atalhos do ministério"><Link href="/worship" aria-current="page">Próximas escalas</Link><Link href="/worship/rotacao">Calendário de grupos</Link><Link href="/worship/team">Integrantes</Link><Link href="/worship/repertoire">Músicas</Link></div>
+    {canReviewAvailability&&<section id="team-availability" className="card" style={{marginTop:18}}>
+      <p className="eyebrow">EXCLUSIVO · ADM GERAL</p>
+      <h2>Disponibilidade da equipa</h2>
+      <p className="muted small">Períodos sinalizados pelos integrantes. Datas sem registo não significam disponibilidade confirmada.</p>
+      {teamAvailabilityError||directoryError?<p className="notice warn" role="status">Não foi possível carregar a disponibilidade da equipa.</p>
+        :!(teamAvailability??[]).length?<p className="muted">Nenhuma indisponibilidade futura registada.</p>
+        :<div className="list">{(teamAvailability??[]).map(u=><div className="list-row" key={u.id}>
+          <div><strong>{linkedNames.get(u.membership_id)??"Integrante"}</strong>
+            <p className="muted small">{u.starts_on.split("-").reverse().join("/")}{u.ends_on!==u.starts_on?" a "+u.ends_on.split("-").reverse().join("/"):""}</p></div>
+          <span className="pill gold">Indisponível</span>
+        </div>)}</div>}
+    </section>}
     <section aria-labelledby="leader-schedules-heading" style={{marginTop:18}}>
       <div className="section-title"><div><p className="eyebrow">ESCALAS</p><h2 id="leader-schedules-heading">Próximos cultos</h2></div><span className="muted small">{upcomingSchedules.length} agendado{upcomingSchedules.length===1?"":"s"}</span></div>
       <div className="list">
@@ -281,7 +297,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
                 <p className="muted small">{formatWorshipDateTime(schedule.starts_at)} · {names.size} {names.size===1?"integrante":"integrantes"} · {musicCount} músicas</p>
                 {names.size>0&&<p className="muted small">{[...names.values()].sort((a,b)=>a.localeCompare(b,"pt-PT")).join(" · ")}</p>}
                 {plannedTeam.length>0&&<p className="muted small">{new Set(plannedTeam.map(person=>person.person_id)).size} com conta por ativar</p>}
-                {schedule.publication_state==="published"&&team.length>0&&<div className="worship-service-progress" aria-label="Respostas da equipa">
+                {canReviewAvailability&&schedule.publication_state==="published"&&team.length>0&&<div className="worship-service-progress" aria-label="Respostas da equipa">
                   <span>✓ {counts.confirmed} confirmadas</span>
                   <span>◷ {counts.pending} pendentes</span>
                   {counts.declined>0&&<span>! {counts.declined} indisponíveis</span>}

@@ -1,3 +1,4 @@
+import {canReviewWorshipAvailability} from "@/lib/worship-availability-access";
 import Link from "next/link";
 import {AppShell} from "@/components/app-shell";
 import {getAccessContext} from "@/lib/auth";
@@ -35,6 +36,7 @@ export default async function BandRotationPage({
     return <AppShell title="Combinações da Banda" active="/worship/band-rotation" email={ctx.email} variant={canLead?"worship-leader":"worship-member"} showRoleSwitcher={canLead} isGeneralAdmin={ctx.isAdmin}><section className="hero-card"><h2>Acesso de liderança necessário.</h2><Link className="button" href="/worship">Voltar</Link></section></AppShell>;
   }
 
+  const canReviewAvailability=await canReviewWorshipAvailability(ctx);
   const now=new Date().toISOString();
   const [{data:templates},{data:slots},{data:schedules},{data:profiles},{data:backups},{data:directory}]=await Promise.all([
     ctx.supabase.from("worship_band_templates").select("*").eq("active",true).order("name"),
@@ -106,13 +108,13 @@ export default async function BandRotationPage({
     })}</div>
 
     <div className="section-title"><div><p className="eyebrow">PREENCHER ESCALA</p><h2>Aplicar combinação</h2></div></div>
-    <form action={autoFillBand} className="card form-grid">
+    {canReviewAvailability?<form action={autoFillBand} className="card form-grid">
       <div className="grid grid-2">
         <div className="field"><label>Escala</label><select name="scheduleId" defaultValue={selectedSchedule} required>{(schedules??[]).map((s:any)=><option value={s.id} key={s.id}>{s.title} · {new Date(s.starts_at).toLocaleString("pt-PT")}</option>)}</select></div>
         <div className="field"><label>Combinação</label><select name="templateId" required><option value="">Selecionar</option>{(templates??[]).map((t:any)=><option value={t.id} key={t.id}>{t.name}</option>)}</select></div>
       </div>
       <button className="button primary">Preencher banda automaticamente</button>
-    </form>
+    </form>:<p className="muted small">O preenchimento automático que usa disponibilidades é reservado ao Adm Geral.</p>}
 
     <div className="section-title"><div><p className="eyebrow">BACKUPS</p><h2>Prioridades atuais</h2></div><span className="muted small">Vocais ficam fixos até novo recálculo.</span></div>
     <div className="list">{(backups??[]).slice(0,40).map((b:any)=>{
