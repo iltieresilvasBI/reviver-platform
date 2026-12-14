@@ -250,6 +250,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         <a className="button" href="/worship/repertoire">Gerir músicas</a>
         <a className="button" href="/worship/team">Equipa e grupos</a>
         <a className="button" href="/worship/substitutions">Trocas</a>
+        {canReviewAvailability&&<Link className="button primary" href="/worship/management">Painel de gestão</Link>}
         {canReviewAvailability&&<a className="button" href="#team-availability">Ver disponibilidade</a>}
       </div>
     </section>

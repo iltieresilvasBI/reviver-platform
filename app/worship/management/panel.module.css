@@ -1,0 +1,10 @@
+.page{max-width:980px;margin:auto;display:grid;gap:14px}
+.hero{background:#073846;color:#fff;padding:clamp(22px,6vw,42px);border-radius:24px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.hero h2{color:#fff;font-size:clamp(2rem,4vw,3rem);margin:.35em 0}
+.hero p{margin:.35em 0}.kicker{color:#f0ce84;letter-spacing:.08em;font-size:.75rem;font-weight:700}
+.row,.invite{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid #dce8e2;border-radius:12px;background:#f6faf8;margin-bottom:8px}
+.selector{display:flex;flex-wrap:wrap;align-items:end;gap:12px}.selector>div,.invite>div{flex:1 1 270px;min-width:0}
+.blocks{display:flex;flex-wrap:wrap;list-style:none;padding:0;gap:8px}
+.blocks li{padding:8px 12px;border-radius:10px;background:#fff2d6;color:#60400e;display:grid;gap:4px}
+.row p{margin:.3rem 0 0}
+@media(max-width:520px){.hero,.row,.invite{border-radius:14px}.selector button,.invite button{width:100%}}
