@@ -1,3 +1,4 @@
+import {groupMemberBackups} from "@/lib/worship-member-backups";
 import {worshipRoleLabel} from "@/lib/worship-roles";
 import {canReviewWorshipAvailability} from "@/lib/worship-availability-access";
 import Link from "next/link";
@@ -68,7 +69,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
     : ctx.supabase.from("worship_schedules").select(scheduleFields);
   const { data: schedules, error: scheduleError } = scheduleQuery
     ? await scheduleQuery.gte("starts_at", now.toISOString()).in("status", ["planned", "confirmed"])
-      .order("starts_at").limit(50)
+      .order("starts_at").limit(100)
     : { data: [], error: null };
   const upcomingSchedules = schedules ?? [];
   const scheduleIds = upcomingSchedules.map(schedule => schedule.id);
@@ -136,11 +137,20 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
           <h2>Os meus backups</h2>
           {myBackupsError?<p className="notice warn" role="status">Não foi possível carregar os teus backups.</p>:
             !(myBackups??[]).length?<p className="muted">A gestão ainda não atribuiu backups às tuas funções.</p>:
-            <div className="list">{(myBackups??[]).map((backup:{role:string;priority:number;backup_name:string;backup_group:string;ready:boolean})=>
-              <div className="list-row" key={backup.role+"-"+backup.priority+"-"+backup.backup_name}>
-                <div><strong>{backup.backup_name}</strong><p className="muted small">{roleLabel(backup.role)} · Grupo {backup.backup_group} · {backup.priority}.ª prioridade</p></div>
+            <div className="list">{groupMemberBackups(myBackups??[]).map(backup=>{
+              const samePriority=backup.functions.every(entry=>entry.priority===backup.functions[0]?.priority);
+              const functions=backup.functions.map(entry=>roleLabel(entry.role)).join(" / ");
+              return <div className="list-row" key={backup.key}>
+                <div>
+                  <strong>{backup.name}</strong>
+                  {samePriority
+                    ? <p className="muted small">{functions} · Grupo {backup.group} · {backup.functions[0]?.priority}.ª prioridade</p>
+                    : <><p className="muted small">Grupo {backup.group}</p>{backup.functions.map(entry=>
+                      <p className="muted small" key={entry.role}>{roleLabel(entry.role)} · {entry.priority}.ª prioridade</p>)}</>}
+                </div>
                 {!backup.ready&&<span className="pill gold">Conta por ativar</span>}
-              </div>)}</div>}
+              </div>;
+            })}</div>}
         </section>
         <div id="my-schedules" className="section-title"><div><p className="eyebrow">ESCALAS</p><h2>Minhas próximas participações</h2></div><span className="muted small">Definidas pela gestão do Louvor</span></div>
         <div className="list">{memberSchedules.length===0?<div className="empty">Não tens nenhuma escala futura atribuída.</div>:memberSchedules.map(schedule=>{

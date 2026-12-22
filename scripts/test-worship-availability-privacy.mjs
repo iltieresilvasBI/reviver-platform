@@ -35,6 +35,12 @@ const ctx=()=>({isAdmin:mockRole==="admin",email:"tester@example.invalid",userId
   from:query,
   async rpc(name){
     if(name==="can_review_worship_availability")return {data:allow,error:null};
+    if(name==="my_worship_backups") return {data:[
+      {backup_name:"Backup Único",backup_group:"B",ready:false,role:"ministro",priority:1},
+      {backup_name:"Backup Único",backup_group:"B",ready:false,role:"backing_vocal",priority:2},
+      {backup_name:"Backup Ativo",backup_group:"D",ready:true,role:"ministro",priority:3},
+      {backup_name:"Backup Ativo",backup_group:"D",ready:true,role:"backing_vocal",priority:3},
+    ]};
     if(name==="worship_member_directory")return {data:[{membership_id:"other",display_name:"Outro integrante"}]};
     return {data:[]};
   }
@@ -50,6 +56,7 @@ const load=(path,imports)=>{
 const {canReviewWorshipAvailability}=load("lib/worship-availability-access.ts",{});
 const action=()=>{};
 const {default:Page}=load("app/worship/page.tsx",{
+  "@/lib/worship-member-backups":load("lib/worship-member-backups.ts",{}),
   "react/jsx-runtime":await import("react/jsx-runtime"),
   "@/lib/worship-roles":{worshipRoleLabel:(role)=>role},
   "next/link":wrap("a"),"@/components/app-shell":{AppShell:({children})=>React.createElement("main",null,children)},
@@ -76,6 +83,13 @@ for(const [role,permission] of [["leader",true],["admin",false]]){
 for(const [role,view] of [["member",undefined],["admin","mine"]]){
   html=await render(role,true,view);
   assert.match(html,/Confirmar presença/);
+  const backups=html.match(/<section id="my-backups"[\s\S]*?<\/section>/)?.[0]??"";
+  assert.equal((backups.match(/Backup Único/g)??[]).length,1);
+  assert.equal((backups.match(/Backup Ativo/g)??[]).length,1);
+  assert.equal((backups.match(/Conta por ativar/g)??[]).length,1);
+  assert.match(backups,/ministro · 1\.ª prioridade/);
+  assert.match(backups,/backing_vocal · 2\.ª prioridade/);
+  assert.match(backups,/ministro \/ backing_vocal · Grupo D · 3\.ª prioridade/);
   assert.match(html,/Não posso servir/);
   assert.doesNotMatch(html,/Ver disponibilidade|Outro integrante/);
   assert.ok(reads.some(r=>r.table==="worship_member_unavailability"&&r.filters.membership_id==="member"));
