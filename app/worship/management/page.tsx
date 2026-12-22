@@ -77,7 +77,7 @@ export default async function WorshipManagement({searchParams}:{searchParams:Pro
     <div className={styles.page}>
       <section className={styles.hero}>
         <div><p className={styles.kicker}>REVIVER · LOUVOR · EXCLUSIVO DO ADM GERAL</p><h2>Gerenciar escala</h2><p>Disponibilidade, substituições e presença no mesmo lugar.</p></div>
-        <Link className="button" href="/worship">Voltar ao Louvor</Link>
+        <div className="button-row"><Link className="button primary" href="/worship/annual-calendar">Calendário anual</Link><Link className="button" href="/worship">Voltar ao Louvor</Link></div>
       </section>
       {qs.message&&<p className="notice" role="status">{qs.message}</p>}
       {(pastError||futureError||roster.error||blocks.error||assignments.error||preregistered.error||requests.error||vocalGroup.error||bandGroup.error)&&

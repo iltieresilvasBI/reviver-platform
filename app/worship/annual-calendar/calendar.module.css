@@ -1,0 +1,25 @@
+.header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.header h2{margin:4px 0;font-size:30px}
+.header p{margin:5px 0}
+.legend{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:18px;font-size:12px}
+.year{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.month{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px;min-width:0}
+.monthTitle{display:flex;justify-content:space-between;align-items:center;padding:3px 4px 12px}
+.monthTitle h3{margin:0;text-transform:capitalize;font-size:20px}
+.monthTitle span{color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.weekday{text-align:center;font-size:10px;font-weight:700;color:var(--muted);padding:3px 0}
+.day,.blank{min-height:77px;border:1px solid var(--border);border-radius:7px;padding:3px;min-width:0}
+.blank{border-color:transparent;opacity:.5}
+.serviceDay{background:var(--surface);border-color:color-mix(in srgb,var(--gold) 46%,var(--border))}
+.date{display:block;font-size:11px;font-weight:700;color:var(--muted)}
+.service{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0;margin-top:3px;text-decoration:none}
+.service:hover{text-decoration:underline}
+.service:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.time{color:var(--text);font-size:9px;text-align:center;font-weight:700}
+.vocal,.band,.draft{display:block;border-radius:4px;padding:2px 3px;text-align:center;font-size:10px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.vocal{background:#394454;color:#fff}.a{background:#1e6091;color:#fff}.b{background:#326446;color:#fff}.c{background:#80551d;color:#fff}.d{background:#69468e;color:#fff}
+.band{background:#3e485a;color:#fff}.draft{border:1px dashed var(--gold);color:var(--text)}
+.empty{margin:8px 0 0;font-size:11px;color:var(--muted);text-align:center}
+@media(max-width:1250px){.year{grid-template-columns:1fr}}
+@media(max-width:600px){.month{padding:7px}.grid{gap:2px}.day,.blank{min-height:70px;padding:2px}.vocal,.band,.draft{font-size:9px;padding:2px 1px}.weekday{font-size:9px}.header h2{font-size:24px}}

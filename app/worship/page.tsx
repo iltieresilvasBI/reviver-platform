@@ -264,7 +264,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         {canReviewAvailability&&<a className="button" href="#team-availability">Ver disponibilidade</a>}
       </div>
     </section>
-    <div className="worship-tabs" aria-label="Atalhos do ministério"><Link href="/worship" aria-current="page">Próximas escalas</Link><Link href="/worship/rotacao">Calendário de grupos</Link><Link href="/worship/team">Integrantes</Link><Link href="/worship/repertoire">Músicas</Link></div>
+    <div className="worship-tabs" aria-label="Atalhos do ministério"><Link href="/worship" aria-current="page">Próximas escalas</Link><Link href="/worship/annual-calendar">Calendário anual</Link><Link href="/worship/rotacao">Rotação de grupos</Link><Link href="/worship/team">Integrantes</Link><Link href="/worship/repertoire">Músicas</Link></div>
     {canReviewAvailability&&<section id="team-availability" className="card" style={{marginTop:18}}>
       <p className="eyebrow">EXCLUSIVO · ADM GERAL</p>
       <h2>Disponibilidade da equipa</h2>
