@@ -354,13 +354,15 @@ export default async function NewWorshipSchedulePage({
           <div className="metric"><span>Músicas</span><strong>{songCount}</strong></div>
           <div className="metric"><span>Estado</span><strong>{schedule.publication_state==="published"?"Publicada":schedule.publication_state==="approved"?"Aprovada":"Rascunho"}</strong></div>
         </div>
-        {(participantCount===0||songCount===0)&&<div className="notice warn" role="status">Antes de publicar, revê {participantCount===0?"a equipa":""}{participantCount===0&&songCount===0?" e ":""}{songCount===0?"o repertório":""}. A publicação não envia mensagens automaticamente.</div>}
+        {participantCount===0&&<div className="notice warn" role="status">Antes de publicar, atribui pelo menos um participante à escala.</div>}
+        {songCount===0&&<div className="notice" role="status">O repertório poderá ser definido depois. A equipa pode consultar a escala logo após a publicação.</div>}
+        <p className="muted small">A publicação não envia mensagens automaticamente.</p>
         <p className="muted small">Guardar rascunho, aprovar e publicar são operações distintas. Confirmar presença é uma ação posterior dos integrantes.</p>
         <div className="card">
           <p className="eyebrow">FINALIZAR</p>
           <div className="button-row">
             {schedule.publication_state==="draft"&&<form action={updateWorshipPublication}><input type="hidden" name="scheduleId" value={schedule.id}/><input type="hidden" name="publicationAction" value="approve"/><SubmitButton className="button" pendingText="A aprovar…">Aprovar escala</SubmitButton></form>}
-            {schedule.publication_state!=="published"&&<form action={updateWorshipPublication}><input type="hidden" name="scheduleId" value={schedule.id}/><input type="hidden" name="publicationAction" value="publish"/><SubmitButton className="button primary" disabled={participantCount===0||songCount===0} pendingText="A publicar…">Publicar escala</SubmitButton></form>}
+            {schedule.publication_state!=="published"&&<form action={updateWorshipPublication}><input type="hidden" name="scheduleId" value={schedule.id}/><input type="hidden" name="publicationAction" value="publish"/><SubmitButton className="button primary" disabled={participantCount===0} pendingText="A publicar…">Publicar escala</SubmitButton></form>}
             {schedule.publication_state==="published"&&<form action={sendScheduleWhatsApp}><input type="hidden" name="scheduleId" value={schedule.id}/><SubmitButton className="button primary" pendingText="A enviar pela Meta…" disabled={!whatsappIntegration.configured||participants.length===0}>Enviar WhatsApp pela Meta</SubmitButton></form>}
             <Link className="button" href={"/worship/share?schedule="+schedule.id}>Comunicação e estados</Link>
             {schedule.publication_state==="published"&&<a className="button" href={"https://wa.me/?text="+encodeURIComponent(shareText)} target="_blank" rel="noreferrer">Partilhar no grupo</a>}

@@ -225,16 +225,14 @@ export async function updateWorshipPublication(formData:FormData){
   if(action==="publish"){
     const [
       {count:linkedCount,error:participantError},
-      {count:plannedCount,error:plannedError},
-      {count:songCount,error:songError}
+      {count:plannedCount,error:plannedError}
     ]=await Promise.all([
       supabase.from("worship_schedule_members").select("id",{count:"exact",head:true}).eq("schedule_id",scheduleId),
-      supabase.from("worship_schedule_pending_people").select("person_id",{count:"exact",head:true}).eq("schedule_id",scheduleId),
-      supabase.from("worship_schedule_songs").select("id",{count:"exact",head:true}).eq("schedule_id",scheduleId)
+      supabase.from("worship_schedule_pending_people").select("person_id",{count:"exact",head:true}).eq("schedule_id",scheduleId)
     ]);
-    if(participantError||plannedError||songError) redirect("/worship?message="+encodeURIComponent("Não foi possível verificar a equipa e o repertório."));
+    if(participantError||plannedError) redirect("/worship?message="+encodeURIComponent("Não foi possível verificar a equipa."));
     const participantCount=(linkedCount??0)+(plannedCount??0);
-    if(!participantCount||!songCount) redirect("/worship?message="+encodeURIComponent("A escala precisa de pelo menos um participante e uma música antes da publicação."));
+    if(!participantCount) redirect("/worship?message="+encodeURIComponent("A escala precisa de pelo menos um participante antes da publicação."));
   }
   const now=new Date().toISOString();
   const patch=action==="draft"
