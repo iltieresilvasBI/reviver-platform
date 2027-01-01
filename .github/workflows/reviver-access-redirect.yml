@@ -1,0 +1,54 @@
+name: Publish Reviver access redirect
+on:
+  push:
+    branches:
+      - ops/reviver-acesso-20270101
+    paths:
+      - .github/workflows/reviver-access-redirect.yml
+permissions:
+  contents: read
+concurrency:
+  group: reviver-access-redirect
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare the approved redirect
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/reviver-acesso"
+          printf '%s\n' '/* https://reviver-platform.iltieresilvas.workers.dev/worship 302' > "$RUNNER_TEMP/reviver-acesso/_redirects"
+          printf '%s\n' '<!doctype html><html lang="pt"><meta charset="utf-8"><title>Portal Reviver</title><p><a href="https://reviver-platform.iltieresilvas.workers.dev/worship">Aceder ao Portal Reviver</a></p></html>' > "$RUNNER_TEMP/reviver-acesso/index.html"
+          npm install --prefix "$RUNNER_TEMP/wrangler" --no-audit --no-fund --save-exact wrangler@4.135.0
+      - name: Deploy exclusively to the existing Pages project
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          project=$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/reviver-acesso")
+          branch=$(jq -er 'select(.success == true and .result.name == "reviver-acesso") | .result.production_branch | select(type == "string" and length > 0)' <<< "$project")
+          [[ "$branch" =~ ^[A-Za-z0-9._/-]+$ ]]
+          "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" pages deploy "$RUNNER_TEMP/reviver-acesso" --project-name=reviver-acesso --branch="$branch"
+      - name: Verify the public redirect, without altering the portal
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in {1..12}; do
+            headers=$(curl -sS -D - -o /dev/null https://reviver-acesso.pages.dev/ || true)
+            if grep -qi '^HTTP/[^ ]* 302' <<< "$headers" && grep -qi '^location: https://reviver-platform.iltieresilvas.workers.dev/worship' <<< "$headers"; then
+              echo 'Access redirect verified.'
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
