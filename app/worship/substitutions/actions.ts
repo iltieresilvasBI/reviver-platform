@@ -3,7 +3,6 @@
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
-import {createAdminClient} from "@/lib/supabase/admin";
 import {directBackupWhatsAppLink} from "@/lib/worship-backup-contact";
 import {worshipRoleLabel} from "@/lib/worship-roles";
 import {getWhatsAppConfigStatus,processWhatsAppOutbox,queueSubstitutionWhatsApp} from "@/lib/whatsapp";
@@ -16,36 +15,18 @@ function substitutionResult(formData:FormData,message:string){
   redirect("/worship/substitutions?"+params.toString()+"#request-change");
 }
 
-// Read only the chosen backup after the existing scoped RPC verifies the
-// requester's own assignment and the recipient's current eligibility.
-// Never expose numbers in the candidate directory or send via the Cloud API.
+// A scoped database RPC enforces ownership of the pending request, current
+// backup eligibility and the recipient's explicit opt-in. No admin key needed.
 async function directRequestLink(supabase:Awaited<ReturnType<typeof createClient>>,requestId:string){
-  const {data:claims}=await supabase.auth.getClaims();
-  const uid=claims?.claims?.sub;
-  if(!uid||!requestId) return null;
-  const {data:request,error:requestError}=await supabase.from("worship_substitution_requests")
-    .select("assignment_id,requested_by_membership_id,proposed_membership_id,status")
-    .eq("id",requestId).eq("status","requested").maybeSingle();
-  if(requestError||!request?.proposed_membership_id) return null;
-  const [{data:owner},{data:candidates,error:candidateError},{data:assignment}]=await Promise.all([
-    supabase.from("network_memberships").select("id").eq("id",request.requested_by_membership_id)
-      .eq("user_id",uid).eq("status","active").maybeSingle(),
-    supabase.rpc("my_worship_substitution_candidates"),
-    supabase.from("worship_schedule_members").select("id,schedule_id,role,membership_id").eq("id",request.assignment_id).maybeSingle()
-  ]);
-  if(!owner||candidateError||!assignment||assignment.membership_id!==owner.id||
-    !(candidates??[]).some((c:{assignment_id:string;membership_id:string})=>c.assignment_id===assignment.id&&c.membership_id===request.proposed_membership_id)) return null;
-  const {data:schedule}=await supabase.from("worship_schedules").select("title,starts_at").eq("id",assignment.schedule_id).maybeSingle();
-  if(!schedule) return null;
+  if(!requestId) return null;
   try{
-    const admin=createAdminClient();
-    const [{data:backup},{data:consent}]=await Promise.all([
-      admin.from("network_memberships").select("user_id").eq("id",request.proposed_membership_id).eq("status","active").maybeSingle(),
-      admin.from("worship_member_profiles").select("communication_opt_in,communication_preference").eq("membership_id",request.proposed_membership_id).maybeSingle()
-    ]);
-    if(!backup?.user_id||!consent?.communication_opt_in||consent.communication_preference!=="WhatsApp direto") return null;
-    const {data:profile}=await admin.from("profiles").select("phone").eq("id",backup.user_id).maybeSingle();
-    return directBackupWhatsAppLink({phone:profile?.phone,optIn:true,preference:consent.communication_preference,title:schedule.title,startsAt:schedule.starts_at,role:worshipRoleLabel(assignment.role)});
+    const {data,error}=await supabase.rpc("my_worship_direct_backup_contact",{p_request_id:requestId}).maybeSingle();
+    const contact=data as {phone:string|null;title:string;starts_at:string;role:string}|null;
+    if(error||!contact) return null;
+    return directBackupWhatsAppLink({
+      phone:contact.phone,optIn:true,preference:"WhatsApp direto",title:contact.title,
+      startsAt:contact.starts_at,role:worshipRoleLabel(contact.role)
+    });
   }catch{
     return null;
   }
