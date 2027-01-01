@@ -3,7 +3,7 @@ import Link from "next/link";
 import {AppShell} from "@/components/app-shell";
 import {SubmitButton} from "@/components/submit-button";
 import {getAccessContext} from "@/lib/auth";
-import {requestAutomaticSubstitution,respondAutomaticSubstitution} from "./actions";
+import {requestAutomaticSubstitution,respondAutomaticSubstitution,openBackupWhatsApp} from "./actions";
 
 function roleLabel(value:string|null|undefined){
   return worshipRoleLabel(value,"Função por definir");
@@ -54,10 +54,12 @@ export default async function WorshipSubstitutionsPage({
     </div>
 
     <section className="hero-card">
-      <p className="eyebrow">SUBSTITUIÇÃO AUTOMÁTICA</p>
+      <p className="eyebrow">SUBSTITUIÇÃO · CONTACTO DIRETO</p>
       <h2>Peça uma troca ou responda como backup.</h2>
-      <p>Se não puderes servir, contacta diretamente o teu backup disponível, seguindo a ordem de prioridade. Regista depois o pedido neste Portal e pede ao backup que o aceite em “Trocas”. A escala só muda após a aceitação. A comunicação automática por WhatsApp está temporariamente desativada.</p><div className="button-row" style={{marginTop:16}}><a className="button primary" href="#request-change">Preciso de substituição</a><a className="button" href="#backup-offers">Responder a pedido</a></div>
+      <p>Se não puderes servir, contacta diretamente o teu backup seguindo a ordem de prioridade. Seleciona o backup e clica em “Registar e abrir WhatsApp”: a mensagem já vai escrita, basta tocar em Enviar. O backup aceita em “Trocas” e só então a escala muda. O envio automático por API continua desativado.</p><div className="button-row" style={{marginTop:16}}><a className="button primary" href="#request-change">Preciso de substituição</a><a className="button" href="#backup-offers">Responder a pedido</a></div>
     </section>
+
+    <p className="muted small">Para receber pedidos por WhatsApp direto, autoriza esse canal nas <Link href="/worship/share">preferências de contacto</Link> e indica o teu número com indicativo internacional.</p>
 
     {candidateError&&<p className="notice warn" role="status">Não foi possível carregar os teus backups disponíveis.</p>}
     <div id="request-change" className="section-title"><div><p className="eyebrow">MINHAS ESCALAS</p><h2>Preciso de substituição</h2></div></div>
@@ -75,7 +77,13 @@ export default async function WorshipSubstitutionsPage({
           {completed&&<span className="pill ok">substituído</span>}
         </div>
         {existing
-          ?<div className="notice">Pedido em aberto. Contacta diretamente o backup e pede-lhe que responda no Portal.</div>
+          ?<div className="notice">Pedido em aberto. Contacta diretamente o backup e pede-lhe que responda no Portal.
+              <form action={openBackupWhatsApp} style={{marginTop:8}}>
+                <input type="hidden" name="requestId" value={existing.id}/>
+                <input type="hidden" name="scheduleId" value={a.schedule_id}/>
+                {memberMode&&<input type="hidden" name="view" value="mine"/>}
+                <SubmitButton className="button" pendingText="A abrir…">Abrir WhatsApp do backup</SubmitButton>
+              </form></div>
           :completed
             ?<div className="notice">Esta posição já foi substituída automaticamente.</div>
             :availableBackups.length===0
@@ -93,7 +101,10 @@ export default async function WorshipSubstitutionsPage({
                   </select>
                 </div>
                 <div className="field"><label>Observação opcional</label><input name="requesterNote" maxLength={500} placeholder="Ex.: viagem, trabalho, compromisso"/></div>
-                <SubmitButton className="button" pendingText="A registar…">Registar pedido de troca</SubmitButton>
+                <div className="button-row">
+                  <SubmitButton className="button primary" name="delivery" value="whatsapp" pendingText="A registar…">Registar e abrir WhatsApp</SubmitButton>
+                  <SubmitButton className="button" name="delivery" value="portal" pendingText="A registar…">Registar apenas no Portal</SubmitButton>
+                </div>
               </form>}
       </article>;
     })}</div>

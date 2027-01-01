@@ -65,7 +65,9 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
     const emailAllowed=Boolean(pref?.communication_opt_in)&&pref?.communication_preference==="Email"&&Boolean(person?.email);
     const eligible=whatsappAllowed||emailAllowed;
     const channelStatus=whatsappAllowed
-      ?"WhatsApp autorizado"
+      ?"WhatsApp oficial autorizado"
+      :pref?.communication_opt_in&&pref?.communication_preference==="WhatsApp direto"
+        ?"WhatsApp direto para backups autorizado"
       :emailAllowed
         ?"Email autorizado"
         :!pref?.communication_opt_in
@@ -110,16 +112,17 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
   return <AppShell title={canLead?"Comunicação do Louvor":"Preferências de contacto"} active="/worship/share" email={ctx.email} variant={canLead?"worship-leader":"worship-member"} showRoleSwitcher={canLead} isGeneralAdmin={ctx.isAdmin}>
     {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
     <div className="button-row" style={{marginBottom:18}}><a className="button" href="/worship">← Voltar ao Louvor</a></div>
-    <section className="hero-card"><p className="eyebrow">COMUNICAÇÃO</p><h2>{canLead?"Mensagens e confirmações de escala.":"Escolhe como queres receber avisos."}</h2><p>{canLead?(whatsappIntegration.configured?"A integração permite o envio individual de escalas e pedidos de substituição.":"WhatsApp temporariamente desativado até validação. Os integrantes devem contactar diretamente os seus backups e registar as trocas no Portal."):"Podes guardar as tuas preferências. O WhatsApp está temporariamente desativado; contacta diretamente os teus backups."}</p></section>
+    <section className="hero-card"><p className="eyebrow">COMUNICAÇÃO</p><h2>{canLead?"Mensagens e confirmações de escala.":"Escolhe como queres receber avisos."}</h2><p>{canLead?(whatsappIntegration.configured?"A integração permite o envio individual de escalas e pedidos de substituição.":"A API de WhatsApp está temporariamente desativada até validação. Os integrantes podem abrir mensagens diretas para os seus backups em Trocas, sem custos de API."):"Podes autorizar o WhatsApp direto para pedidos de substituição feitos por integrantes a quem serves de backup. Não há envio automático pela API."}</p></section>
 
     <div className="grid grid-2" style={{marginTop:18}}>
       <form action={saveMyWorshipCommunicationPreference} className="card form-grid">
         <p className="eyebrow">MINHAS PREFERÊNCIAS</p>
         <label className="button-row"><input type="checkbox" name="communicationOptIn" value="true" defaultChecked={Boolean(myProfile?.communication_opt_in)}/> Autorizo notificações do Ministério de Louvor</label>
-        <div className="field"><label>Canal preferido</label><select name="communicationPreference" defaultValue={myProfile?.communication_preference??""}><option value="">Sem preferência</option><option value="WhatsApp">WhatsApp</option><option value="Email">Email</option></select></div>
+        <div className="field"><label>Canal preferido</label><select name="communicationPreference" defaultValue={myProfile?.communication_preference??""}><option value="">Sem preferência</option><option value="WhatsApp">WhatsApp (avisos oficiais; API desativada)</option><option value="WhatsApp direto">WhatsApp direto (pedidos de substituição entre backups)</option><option value="Email">Email</option></select></div>
+        <p className="muted small">Ao selecionar WhatsApp direto e autorizar notificações, permites que apenas o integrante que te escolhe como backup disponível abra uma mensagem para o teu número de WhatsApp, em caso de substituição. Podes revogar esta autorização a qualquer momento. Indica o teu contacto internacional no <Link href="/profile">perfil</Link>.</p>
         <SubmitButton className="button" pendingText="A guardar…">Guardar preferências</SubmitButton>
       </form>
-      {canLead&&<article className="card"><p className="eyebrow">ESTADO DA INTEGRAÇÃO</p><h3>{whatsappIntegration.configured?"Cloud API pronta":"WhatsApp desativado"}</h3><p className="muted">{whatsappIntegration.configured?(whatsappIntegration.webhookConfigured?"Envio e webhook configurados. Estados de entrega e respostas podem ser sincronizados automaticamente.":"Envio configurado, mas o webhook ainda não está completo."):"O Portal não envia mensagens por WhatsApp até validação e ativação expressa. Podes copiar os resumos sem os enviar."}</p></article>}
+      {canLead&&<article className="card"><p className="eyebrow">ESTADO DA INTEGRAÇÃO</p><h3>{whatsappIntegration.configured?"Cloud API pronta":"API WhatsApp desativada"}</h3><p className="muted">{whatsappIntegration.configured?(whatsappIntegration.webhookConfigured?"Envio e webhook configurados. Estados de entrega e respostas podem ser sincronizados automaticamente.":"Envio configurado, mas o webhook ainda não está completo."):"O Portal não envia mensagens automáticas até validação e ativação expressa. As mensagens diretas para backups são abertas em Trocas."}</p></article>}
     </div>
 
     {canLead&&<>
@@ -142,7 +145,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
         <article className="card" style={{marginTop:16}}>
           <p className="eyebrow">WHATSAPP BUSINESS API</p>
           <h3>Envio oficial e acompanhamento</h3>
-          <p className="muted small">A integração permanece desativada até validação. Contacta diretamente os backups; confirma e regista as trocas no Portal.</p>
+          <p className="muted small">O envio automático permanece desativado até validação. Para pedir substituição, abre a mensagem WhatsApp do backup em Trocas.</p>
           <div className="button-row">
             <form action={sendScheduleWhatsApp}>
               <input type="hidden" name="scheduleId" value={selected.id}/>

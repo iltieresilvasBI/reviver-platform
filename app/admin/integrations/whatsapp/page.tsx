@@ -45,7 +45,7 @@ export default async function WhatsAppIntegrationAdminPage(){
 
     <section className="hero-card">
       <p className="eyebrow">META · WHATSAPP BUSINESS CLOUD API</p>
-      <h2>{ready?"Integração pronta para uso.":"WhatsApp desativado até validação."}</h2>
+      <h2>{ready?"Integração pronta para uso.":"API WhatsApp desativada até validação."}</h2>
       <p>A infraestrutura está preservada, mas a ativação exige autorização expressa. Esta página não mostra tokens nem secrets.</p>
     </section>
 
@@ -73,7 +73,7 @@ export default async function WhatsAppIntegrationAdminPage(){
       </article>
 
       <article className="card">
-        <p className="eyebrow">FLUXOS ATIVOS</p>
+        <p className="eyebrow">CAPACIDADES PREPARADAS</p>
         <h3>O que a integração faz</h3>
         <ul>
           <li>Enviar escala publicada individualmente aos participantes autorizados.</li>
