@@ -97,3 +97,14 @@ export async function respondAutomaticSubstitution(formData:FormData){
   revalidatePath("/worship/substitutions");
   substitutionResult(formData,"Resposta registada.");
 }
+
+export async function cancelAutomaticSubstitution(formData:FormData){
+  const requestId=String(formData.get("requestId")??"");
+  if(!requestId) return substitutionResult(formData,"Pedido inválido.");
+  const supabase=await createClient();
+  const {error}=await supabase.rpc("cancel_worship_backup_request",{p_request_id:requestId});
+  if(error) return substitutionResult(formData,error.message);
+  revalidatePath("/worship");
+  revalidatePath("/worship/substitutions");
+  substitutionResult(formData,"Pedido cancelado. A escala continua contigo e o backup já não pode aceitar.");
+}

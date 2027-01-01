@@ -3,7 +3,7 @@ import Link from "next/link";
 import {AppShell} from "@/components/app-shell";
 import {SubmitButton} from "@/components/submit-button";
 import {getAccessContext} from "@/lib/auth";
-import {requestAutomaticSubstitution,respondAutomaticSubstitution,openBackupWhatsApp} from "./actions";
+import {requestAutomaticSubstitution,respondAutomaticSubstitution,openBackupWhatsApp,cancelAutomaticSubstitution} from "./actions";
 
 function roleLabel(value:string|null|undefined){
   return worshipRoleLabel(value,"Função por definir");
@@ -68,6 +68,8 @@ export default async function WorshipSubstitutionsPage({
       const availableBackups=(candidates??[]).filter((backup:{assignment_id:string})=>backup.assignment_id===a.id);
       const existing=(requests??[]).find((r:any)=>r.assignment_id===a.id&&!["rejected","cancelled","approved"].includes(r.status));
       const completed=(requests??[]).find((r:any)=>r.assignment_id===a.id&&r.status==="approved");
+      const latestOwnRequest=(requests??[]).find((r:any)=>r.assignment_id===a.id&&r.requested_by_membership_id===membership?.id);
+      const canCancel=membership?.status==="active"&&existing?.status==="requested"&&existing.requested_by_membership_id===membership.id;
       return <article className={qs.schedule===a.schedule_id?"card worship-focused":"card"} key={a.id}>
         <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
           <div>
@@ -76,6 +78,7 @@ export default async function WorshipSubstitutionsPage({
           </div>
           {completed&&<span className="pill ok">substituído</span>}
         </div>
+        {!existing&&latestOwnRequest?.status==="cancelled"&&<p className="muted small" role="status">Último pedido cancelado. A escala permanece contigo.</p>}
         {existing
           ?<div className="notice">Pedido em aberto. Contacta diretamente o backup e pede-lhe que responda no Portal.
               <form action={openBackupWhatsApp} style={{marginTop:8}}>
@@ -83,7 +86,18 @@ export default async function WorshipSubstitutionsPage({
                 <input type="hidden" name="scheduleId" value={a.schedule_id}/>
                 {memberMode&&<input type="hidden" name="view" value="mine"/>}
                 <SubmitButton className="button" pendingText="A abrir…">Abrir WhatsApp do backup</SubmitButton>
-              </form></div>
+              </form>
+              {canCancel&&<details style={{marginTop:10}}>
+                <summary className="button">Cancelar pedido</summary>
+                <p className="muted small" style={{marginTop:10}}>O pedido será encerrado, o backup deixará de o poder aceitar e a tua escala permanecerá contigo.</p>
+                <form action={cancelAutomaticSubstitution} style={{marginTop:8}}>
+                  <input type="hidden" name="requestId" value={existing.id}/>
+                  <input type="hidden" name="scheduleId" value={a.schedule_id}/>
+                  {memberMode&&<input type="hidden" name="view" value="mine"/>}
+                  <SubmitButton className="button" pendingText="A cancelar…">Confirmar cancelamento</SubmitButton>
+                </form>
+              </details>}
+            </div>
           :completed
             ?<div className="notice">Esta posição já foi substituída automaticamente.</div>
             :availableBackups.length===0
@@ -146,7 +160,7 @@ export default async function WorshipSubstitutionsPage({
         const to=personByMembership.get(event.to_membership_id) as any;
         return <div className="list-row" key={event.id}>
           <div>
-            <strong>{event.event_type==="auto_replaced"?"Substituição concluída":event.event_type==="backup_declined"?"Backup recusou":"Pedido criado"}</strong>
+            <strong>{event.event_type==="auto_replaced"?"Substituição concluída":event.event_type==="backup_declined"?"Backup recusou":event.event_type==="request_cancelled"?"Pedido cancelado pelo integrante":"Pedido criado"}</strong>
             <div className="muted small">
               {from&&(from.display_name||from.email)}
               {to?" → "+(to.display_name||to.email):""}
