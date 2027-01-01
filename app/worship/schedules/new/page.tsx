@@ -365,9 +365,9 @@ export default async function NewWorshipSchedulePage({
             {schedule.publication_state!=="published"&&<form action={updateWorshipPublication}><input type="hidden" name="scheduleId" value={schedule.id}/><input type="hidden" name="publicationAction" value="publish"/><SubmitButton className="button primary" disabled={participantCount===0} pendingText="A publicar…">Publicar escala</SubmitButton></form>}
             {schedule.publication_state==="published"&&<form action={sendScheduleWhatsApp}><input type="hidden" name="scheduleId" value={schedule.id}/><SubmitButton className="button primary" pendingText="A enviar pela Meta…" disabled={!whatsappIntegration.configured||participants.length===0}>Enviar WhatsApp pela Meta</SubmitButton></form>}
             <Link className="button" href={"/worship/share?schedule="+schedule.id}>Comunicação e estados</Link>
-            {schedule.publication_state==="published"&&<a className="button" href={"https://wa.me/?text="+encodeURIComponent(shareText)} target="_blank" rel="noreferrer">Partilhar no grupo</a>}
+            {schedule.publication_state==="published"&&whatsappIntegration.enabled&&<a className="button" href={"https://wa.me/?text="+encodeURIComponent(shareText)} target="_blank" rel="noreferrer">Partilhar no grupo</a>}
           </div>
-          <p className="muted small">{whatsappIntegration.configured?"Depois de Publicar, pode disparar as mensagens individuais pela API oficial. A página Comunicação mostra enviado, entregue, lido e falhas.":"A Cloud API ainda aguarda as credenciais da Meta; a partilha manual continua disponível."} O botão de grupo abre o WhatsApp para escolher o grupo atual do Louvor.</p>
+          <p className="muted small">{whatsappIntegration.configured?"Depois de Publicar, pode disparar as mensagens individuais pela API oficial. A página Comunicação mostra enviado, entregue, lido e falhas.":"WhatsApp temporariamente desativado até validação. Os integrantes devem contactar diretamente os seus backups e registar as trocas no Portal."}</p>
         </div>
       </div>}
     </div>

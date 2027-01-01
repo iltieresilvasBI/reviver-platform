@@ -45,8 +45,8 @@ export default async function WhatsAppIntegrationAdminPage(){
 
     <section className="hero-card">
       <p className="eyebrow">META · WHATSAPP BUSINESS CLOUD API</p>
-      <h2>{ready?"Integração pronta para uso.":"Infraestrutura pronta; ativação Meta pendente."}</h2>
-      <p>O portal já possui fila, webhook, estados de entrega, confirmações e substituições automáticas. Esta página não mostra tokens nem secrets.</p>
+      <h2>{ready?"Integração pronta para uso.":"WhatsApp desativado até validação."}</h2>
+      <p>A infraestrutura está preservada, mas a ativação exige autorização expressa. Esta página não mostra tokens nem secrets.</p>
     </section>
 
     <div className="grid grid-3" style={{marginTop:18}}>
@@ -83,7 +83,7 @@ export default async function WhatsAppIntegrationAdminPage(){
           <li>Registar enviado, entregue, lido e falhou.</li>
           <li>Permitir retry de mensagens falhadas.</li>
         </ul>
-        <p className="muted small">Grupos normais do WhatsApp permanecem em partilha manual; a Cloud API é usada para mensagens 1:1.</p>
+        <p className="muted small">Enquanto estiver desativado, os integrantes contactam diretamente os backups e registam os pedidos no Portal.</p>
       </article>
     </div>
 

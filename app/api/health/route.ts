@@ -5,7 +5,7 @@ export async function GET() {
   const timestamp=new Date().toISOString();
   const whatsapp=getWhatsAppConfigStatus();
   const integrations={
-    whatsapp:whatsapp.configured&&whatsapp.webhookConfigured?"ready":"pending"
+    whatsapp:!whatsapp.enabled?"off":whatsapp.configured&&whatsapp.webhookConfigured?"ready":"pending"
   };
 
   try{

@@ -1,5 +1,7 @@
 # WhatsApp Business Cloud API — Reviver
 
+**Estado temporário:** comunicação WhatsApp OFF por defeito, mesmo que existam credenciais. A validação não deve enviar mensagens reais; só após aprovação explícita se deve definir `WHATSAPP_ENABLED=true` no Worker. Enquanto estiver OFF, os integrantes contactam diretamente os seus backups e registam/aceitam a troca no Portal. A partilha por WhatsApp, as filas e o webhook estão bloqueados; não são alteradas preferências nem históricos. O workflow de configuração de secrets não ativa a integração.
+
 The portal is designed to use the official Meta WhatsApp Business Cloud API for one-to-one notifications.
 
 ## Supported flows

@@ -135,6 +135,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         <div className="worship-tabs"><a href="#my-schedules" aria-current="page">Próximas</a><Link href="/worship/repertoire?view=mine">Repertório</Link><Link href="/worship/substitutions?view=mine">Trocas</Link></div>
         <section id="my-backups" className="card" style={{marginTop:16}}>
           <h2>Os meus backups</h2>
+          <p className="muted small">Se não puderes servir, contacta diretamente os teus backups pela ordem de prioridade. Depois de combinares a troca, regista o pedido no Portal e aguarda a aceitação do backup. WhatsApp automático temporariamente desativado.</p>
           {myBackupsError?<p className="notice warn" role="status">Não foi possível carregar os teus backups.</p>:
             !(myBackups??[]).length?<p className="muted">A gestão ainda não atribuiu backups às tuas funções.</p>:
             <div className="list">{groupMemberBackups(myBackups??[]).map(backup=>{

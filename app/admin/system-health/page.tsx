@@ -49,7 +49,7 @@ export default async function SystemHealthPage(){
     {label:"Substituições abertas sem oferta",value:String(noOffers.length),ok:noOffers.length===0,href:"/worship/substitutions"},
     {label:"Publicações agendadas atrasadas",value:String((overdue.data??[]).length),ok:(overdue.data??[]).length===0,href:"/admin/aprovacoes"},
     {label:"Mensagens novas",value:String(newMessages.count??0),ok:(newMessages.count??0)===0,href:"/admin/mensagens"},
-    {label:"WhatsApp Business API",value:whatsapp.configured&&whatsapp.webhookConfigured?"Pronta":String(whatsapp.missing.length)+" configuração(ões) pendente(s)",ok:whatsapp.configured&&whatsapp.webhookConfigured,href:"/admin/integrations/whatsapp"},
+    {label:"WhatsApp Business API",value:!whatsapp.enabled?"Desativada":whatsapp.configured&&whatsapp.webhookConfigured?"Pronta":String(whatsapp.missing.length)+" configuração(ões) pendente(s)",ok:whatsapp.configured&&whatsapp.webhookConfigured,href:"/admin/integrations/whatsapp"},
   ];
   const issues=checks.filter(x=>!x.ok).length;
   return <AppShell title="Saúde do sistema" active="/admin" email={ctx.email}>

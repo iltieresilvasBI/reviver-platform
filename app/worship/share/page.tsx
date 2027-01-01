@@ -110,7 +110,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
   return <AppShell title={canLead?"Comunicação do Louvor":"Preferências de contacto"} active="/worship/share" email={ctx.email} variant={canLead?"worship-leader":"worship-member"} showRoleSwitcher={canLead} isGeneralAdmin={ctx.isAdmin}>
     {qs.message&&<div className="notice" style={{marginBottom:16}}>{qs.message}</div>}
     <div className="button-row" style={{marginBottom:18}}><a className="button" href="/worship">← Voltar ao Louvor</a></div>
-    <section className="hero-card"><p className="eyebrow">COMUNICAÇÃO</p><h2>{canLead?"Mensagens e confirmações de escala.":"Escolhe como queres receber avisos."}</h2><p>{canLead?(whatsappIntegration.configured?"A integração permite o envio individual de escalas e pedidos de substituição.":"O envio automático ainda aguarda a configuração da Meta. A partilha manual continua disponível."):"Autoriza notificações e escolhe WhatsApp ou email. Podes alterar esta preferência quando quiseres."}</p></section>
+    <section className="hero-card"><p className="eyebrow">COMUNICAÇÃO</p><h2>{canLead?"Mensagens e confirmações de escala.":"Escolhe como queres receber avisos."}</h2><p>{canLead?(whatsappIntegration.configured?"A integração permite o envio individual de escalas e pedidos de substituição.":"WhatsApp temporariamente desativado até validação. Os integrantes devem contactar diretamente os seus backups e registar as trocas no Portal."):"Podes guardar as tuas preferências. O WhatsApp está temporariamente desativado; contacta diretamente os teus backups."}</p></section>
 
     <div className="grid grid-2" style={{marginTop:18}}>
       <form action={saveMyWorshipCommunicationPreference} className="card form-grid">
@@ -119,7 +119,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
         <div className="field"><label>Canal preferido</label><select name="communicationPreference" defaultValue={myProfile?.communication_preference??""}><option value="">Sem preferência</option><option value="WhatsApp">WhatsApp</option><option value="Email">Email</option></select></div>
         <SubmitButton className="button" pendingText="A guardar…">Guardar preferências</SubmitButton>
       </form>
-      {canLead&&<article className="card"><p className="eyebrow">ESTADO DA INTEGRAÇÃO</p><h3>{whatsappIntegration.configured?"Cloud API pronta":"Aguardando credenciais Meta"}</h3><p className="muted">{whatsappIntegration.configured?(whatsappIntegration.webhookConfigured?"Envio e webhook configurados. Estados de entrega e respostas podem ser sincronizados automaticamente.":"Envio configurado, mas o webhook ainda não está completo."):"O portal não envia nada pela API enquanto os secrets não estiverem configurados. O modo manual continua disponível."}</p></article>}
+      {canLead&&<article className="card"><p className="eyebrow">ESTADO DA INTEGRAÇÃO</p><h3>{whatsappIntegration.configured?"Cloud API pronta":"WhatsApp desativado"}</h3><p className="muted">{whatsappIntegration.configured?(whatsappIntegration.webhookConfigured?"Envio e webhook configurados. Estados de entrega e respostas podem ser sincronizados automaticamente.":"Envio configurado, mas o webhook ainda não está completo."):"O Portal não envia mensagens por WhatsApp até validação e ativação expressa. Podes copiar os resumos sem os enviar."}</p></article>}
     </div>
 
     {canLead&&<>
@@ -134,7 +134,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
         </div>
         <div className={officialPublished?"notice":"notice warn"} style={{marginTop:16}}>
           {officialPublished
-            ?"Escala publicada. Os botões de envio manual estão liberados para os membros elegíveis."
+            ?"Escala publicada. Consulta e copia as mensagens; WhatsApp só estará disponível após validação."
             :"Esta escala ainda não foi publicada. Pode rever e copiar as mensagens, mas o envio fica bloqueado até à publicação oficial."}
           {!officialPublished&&<span> <Link href="/worship">Voltar a Configurar escala →</Link></span>}
         </div>
@@ -142,7 +142,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
         <article className="card" style={{marginTop:16}}>
           <p className="eyebrow">WHATSAPP BUSINESS API</p>
           <h3>Envio oficial e acompanhamento</h3>
-          <p className="muted small">O envio individual usa a Cloud API oficial. A Meta também oferece Groups API para contas elegíveis e grupos próprios com limites específicos; isso não equivale ao grupo normal atual do Louvor. Para o grupo existente, mantenha a partilha manual.</p>
+          <p className="muted small">A integração permanece desativada até validação. Contacta diretamente os backups; confirma e regista as trocas no Portal.</p>
           <div className="button-row">
             <form action={sendScheduleWhatsApp}>
               <input type="hidden" name="scheduleId" value={selected.id}/>
@@ -153,7 +153,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
               <SubmitButton className="button" pendingText="A processar fila…" disabled={!whatsappIntegration.configured}>Processar fila</SubmitButton>
             </form>
             {officialPublished&&<CopyTextButton text={groupShareMessage} label="Copiar resumo da escala"/>}
-            {officialPublished&&<a className="button" href={"https://wa.me/?text="+encodeURIComponent(groupShareMessage)} target="_blank" rel="noreferrer">Partilhar no grupo do Louvor</a>}
+            {officialPublished&&whatsappIntegration.enabled&&<a className="button" href={"https://wa.me/?text="+encodeURIComponent(groupShareMessage)} target="_blank" rel="noreferrer">Partilhar no grupo do Louvor</a>}
           </div>
           {!officialPublished&&<p className="muted small" style={{marginTop:10}}>O envio oficial só fica disponível depois de Publicar a escala.</p>}
         </article>
@@ -203,9 +203,9 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
             {eligible?<div className="button-row">
               <CopyTextButton text={message} label="Copiar mensagem"/>
               <CopyTextButton text={portalUrl} label="Copiar link"/>
-              {officialPublished&&whatsappAllowed&&<a className="button primary" href={whatsappHref} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
+              {officialPublished&&whatsappIntegration.enabled&&whatsappAllowed&&<a className="button primary" href={whatsappHref} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
               {officialPublished&&emailAllowed&&<a className="button primary" href={emailHref}>Abrir email</a>}
-              {apiMessage?.status==="failed"&&<form action={retryFailedWhatsApp}>
+              {whatsappIntegration.configured&&apiMessage?.status==="failed"&&<form action={retryFailedWhatsApp}>
                 <input type="hidden" name="messageId" value={apiMessage.id}/>
                 <input type="hidden" name="scheduleId" value={selected.id}/>
                 <SubmitButton className="button" pendingText="A reenviar…">Reenviar API</SubmitButton>
@@ -216,7 +216,7 @@ export default async function WorshipSharePage({searchParams}:{searchParams:Prom
           {eligible&&<details style={{marginTop:10}}>
             <summary style={{cursor:"pointer"}}>Pré-visualizar mensagem</summary>
             <pre style={{whiteSpace:"pre-wrap",fontFamily:"inherit"}}>{message}</pre>
-            <p className="muted small">{apiMessage?"O estado da mensagem vem do webhook oficial da Meta.":"O envio manual é feito no canal escolhido."}</p>
+            <p className="muted small">{apiMessage?"O estado da mensagem vem do webhook oficial da Meta.":"O envio por WhatsApp permanece desativado até validação."}</p>
           </details>}
         </article>;
       })}</div>

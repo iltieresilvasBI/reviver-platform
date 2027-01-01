@@ -25,7 +25,7 @@ export async function sendScheduleWhatsApp(formData:FormData){
   const config=getWhatsAppConfigStatus();
   if(!config.configured){
     redirect("/worship/share?schedule="+encodeURIComponent(scheduleId)+"&message="+encodeURIComponent(
-      "A integração oficial ainda aguarda as credenciais da Meta."
+      "O WhatsApp está temporariamente desativado até validação."
     ));
   }
 
@@ -50,6 +50,7 @@ export async function retryFailedWhatsApp(formData:FormData){
   const messageId=String(formData.get("messageId")??"").trim();
   const scheduleId=String(formData.get("scheduleId")??"").trim();
   if(!messageId) redirect("/worship/share?message="+encodeURIComponent("Mensagem inválida."));
+  if(!getWhatsAppConfigStatus().configured) redirect("/worship/share?message="+encodeURIComponent("WhatsApp temporariamente desativado."));
 
   try{
     const result=await retryWhatsAppMessage(messageId);
@@ -67,6 +68,7 @@ export async function retryFailedWhatsApp(formData:FormData){
 export async function processPendingWhatsApp(formData:FormData){
   await requireWorshipLeader();
   const scheduleId=String(formData.get("scheduleId")??"").trim();
+  if(!getWhatsAppConfigStatus().configured) redirect("/worship/share?message="+encodeURIComponent("WhatsApp temporariamente desativado."));
   try{
     const result=await processWhatsAppOutbox(50);
     revalidatePath("/worship/share");

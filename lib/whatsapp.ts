@@ -3,6 +3,7 @@ import {createHash,createHmac,timingSafeEqual} from "node:crypto";
 import {createAdminClient} from "@/lib/supabase/admin";
 
 export type WhatsAppConfigStatus={
+  enabled:boolean;
   configured:boolean;
   webhookConfigured:boolean;
   missing:string[];
@@ -31,9 +32,11 @@ export function getWhatsAppConfigStatus():WhatsAppConfigStatus{
     "WHATSAPP_APP_SECRET"
   ];
   const missing=Array.from(new Set([...sendRequired,...webhookRequired].filter(name=>!env(name))));
+  const enabled=env("WHATSAPP_ENABLED")==="true";
   return {
-    configured:sendRequired.every(name=>Boolean(env(name))),
-    webhookConfigured:webhookRequired.every(name=>Boolean(env(name))),
+    enabled,
+    configured:enabled&&sendRequired.every(name=>Boolean(env(name))),
+    webhookConfigured:enabled&&webhookRequired.every(name=>Boolean(env(name))),
     missing
   };
 }
@@ -356,6 +359,7 @@ export async function processWhatsAppOutbox(limit=20){
 }
 
 export function verifyWhatsAppWebhookSignature(rawBody:string,signature:string|null){
+  if(!getWhatsAppConfigStatus().webhookConfigured) return false;
   const secret=env("WHATSAPP_APP_SECRET");
   if(!secret||!signature?.startsWith("sha256=")) return false;
   const expected="sha256="+createHmac("sha256",secret).update(rawBody).digest("hex");
@@ -369,10 +373,11 @@ export function whatsappWebhookEventHash(value:string){
 }
 
 export function getWhatsAppWebhookVerifyToken(){
-  return env("WHATSAPP_WEBHOOK_VERIFY_TOKEN");
+  return getWhatsAppConfigStatus().webhookConfigured?env("WHATSAPP_WEBHOOK_VERIFY_TOKEN"):"";
 }
 
 export async function retryWhatsAppMessage(messageId:string){
+  if(!getWhatsAppConfigStatus().configured) return {processed:0,sent:0,failed:0,configured:false};
   const admin=createAdminClient();
   const {error}=await admin.from("worship_whatsapp_messages").update({
     status:"queued",

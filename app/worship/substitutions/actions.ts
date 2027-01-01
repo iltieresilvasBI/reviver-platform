@@ -40,7 +40,7 @@ export async function requestAutomaticSubstitution(formData:FormData){
   revalidatePath("/worship");
   substitutionResult(formData,whatsappQueued
     ?"Pedido enviado ao backup no portal. A notificação por WhatsApp entrou na fila."
-    :"Pedido enviado ao backup no portal.");
+    :"Pedido registado no Portal. Contacta diretamente o backup e pede-lhe que aceite em Trocas.");
 }
 
 export async function respondAutomaticSubstitution(formData:FormData){

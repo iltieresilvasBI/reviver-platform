@@ -56,7 +56,7 @@ export default async function WorshipSubstitutionsPage({
     <section className="hero-card">
       <p className="eyebrow">SUBSTITUIÇÃO AUTOMÁTICA</p>
       <h2>Peça uma troca ou responda como backup.</h2>
-      <p>Escolhe um dos teus backups disponíveis para essa função. Quando o backup aceitar, a escala é atualizada automaticamente.</p><div className="button-row" style={{marginTop:16}}><a className="button primary" href="#request-change">Preciso de substituição</a><a className="button" href="#backup-offers">Responder a pedido</a></div>
+      <p>Se não puderes servir, contacta diretamente o teu backup disponível, seguindo a ordem de prioridade. Regista depois o pedido neste Portal e pede ao backup que o aceite em “Trocas”. A escala só muda após a aceitação. A comunicação automática por WhatsApp está temporariamente desativada.</p><div className="button-row" style={{marginTop:16}}><a className="button primary" href="#request-change">Preciso de substituição</a><a className="button" href="#backup-offers">Responder a pedido</a></div>
     </section>
 
     {candidateError&&<p className="notice warn" role="status">Não foi possível carregar os teus backups disponíveis.</p>}
@@ -75,11 +75,11 @@ export default async function WorshipSubstitutionsPage({
           {completed&&<span className="pill ok">substituído</span>}
         </div>
         {existing
-          ?<div className="notice">Pedido em aberto. A aguardar resposta do backup.</div>
+          ?<div className="notice">Pedido em aberto. Contacta diretamente o backup e pede-lhe que responda no Portal.</div>
           :completed
             ?<div className="notice">Esta posição já foi substituída automaticamente.</div>
             :availableBackups.length===0
-              ?<p className="muted small">Nenhum dos teus backups está disponível para esta função neste culto.</p>
+              ?<p className="muted small">Nenhum dos teus backups está disponível para esta função neste culto. Contacta a liderança.</p>
               :<form action={requestAutomaticSubstitution} className="form-grid" style={{marginTop:12}}>
                 <input type="hidden" name="assignmentId" value={a.id}/>
                 <input type="hidden" name="scheduleId" value={a.schedule_id}/>
@@ -93,7 +93,7 @@ export default async function WorshipSubstitutionsPage({
                   </select>
                 </div>
                 <div className="field"><label>Observação opcional</label><input name="requesterNote" maxLength={500} placeholder="Ex.: viagem, trabalho, compromisso"/></div>
-                <SubmitButton className="button" pendingText="A enviar…">Enviar pedido de troca</SubmitButton>
+                <SubmitButton className="button" pendingText="A registar…">Registar pedido de troca</SubmitButton>
               </form>}
       </article>;
     })}</div>
