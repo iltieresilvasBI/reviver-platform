@@ -54,6 +54,53 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
     </AppShell>;
   }
 
+  if (qs.view === "all") {
+    type PublishedSchedule = {
+      id: string; title: string; starts_at: string; call_time: string|null;
+      group_code: string|null; location: string|null;
+      participants: {name: string; role: string|null}[];
+    };
+    const {data,error}=await ctx.supabase.rpc("worship_published_schedule_overview");
+    const published=(data??[]) as PublishedSchedule[];
+    return <AppShell title="Todas as escalas" active="/worship" email={ctx.email} variant="worship-member" isGeneralAdmin={ctx.isAdmin} showRoleSwitcher={canLead} currentWorshipView="member">
+      <section className="hero-card">
+        <p className="eyebrow">MINISTÉRIO DE LOUVOR</p>
+        <h2>Todas as próximas escalas</h2>
+        <p>Consulta todos os cultos publicados, incluindo aqueles em que não vais servir. As presenças e trocas continuam disponíveis apenas nas tuas escalas.</p>
+        <div className="button-row" style={{marginTop:18}}>
+          <Link className="button" href="/worship?view=mine">Minhas escalas</Link>
+          {canLead&&<Link className="button" href="/worship">Voltar à gestão</Link>}
+        </div>
+      </section>
+      <div className="worship-tabs"><Link href="/worship?view=mine">Minhas escalas</Link><Link href="/worship?view=all" aria-current="page">Todas as escalas</Link><Link href="/worship/repertoire?view=mine">Repertório</Link><Link href="/worship/substitutions?view=mine">Trocas</Link></div>
+      {error?<p className="notice warn" role="status">Não foi possível carregar as escalas. Tenta novamente.</p>:
+      <section aria-label="Escalas publicadas" style={{marginTop:18}}>
+        <div className="section-title"><h2>Próximos cultos</h2><span className="muted small">{published.length} publicados</span></div>
+        <div className="list">{published.length===0?<div className="empty">Ainda não existem escalas futuras publicadas.</div>:published.map(schedule=>
+          <article className="card worship-service-card" key={schedule.id}>
+            <div className="list-row" style={{padding:0,border:0,background:"transparent"}}>
+              <div className="worship-service-date" aria-label={formatWorshipDateTime(schedule.starts_at)}>
+                <span>{scheduleDateParts(schedule.starts_at).weekday.toUpperCase()}</span>
+                <strong>{scheduleDateParts(schedule.starts_at).day}</strong>
+                <small>{scheduleDateParts(schedule.starts_at).month}</small>
+              </div>
+              <div className="worship-service-details">
+                <div className="button-row">{schedule.group_code&&<span className="pill gold">Grupo {schedule.group_code}</span>}<span className="pill ok">Publicada</span></div>
+                <h3>{schedule.title}</h3>
+                <p className="muted small">{formatWorshipDateTime(schedule.starts_at)}{schedule.call_time?" · chegada "+formatWorshipDateTime(schedule.call_time):""}{schedule.location?" · "+schedule.location:""}</p>
+              </div>
+            </div>
+            <details style={{marginTop:14}}>
+              <summary style={{cursor:"pointer"}}><strong>Ver equipa e funções ({schedule.participants.length})</strong></summary>
+              <div className="list" style={{marginTop:10}}>
+                {schedule.participants.length===0?<p className="muted small">Equipa ainda não indicada.</p>:schedule.participants.map((person,index)=><div className="list-row" key={person.name+"-"+person.role+"-"+index}><strong>{person.name}</strong><span className="muted small">{roleLabel(person.role)}</span></div>)}
+              </div>
+            </details>
+          </article>)}</div>
+      </section>}
+    </AppShell>;
+  }
+
   const memberView = !canLead || qs.view === "mine";
   const memberId = membership?.id;
   const canReviewAvailability = !memberView && await canReviewWorshipAvailability(ctx);
@@ -127,12 +174,13 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
           <p className="readonly-note">Consulta a tua escala, confirma a presença ou pede uma troca. A liderança organiza os cultos.</p>
           <div className="button-row" style={{marginTop:18}}>
             <a className="button primary" href="#my-schedules">Ver minhas escalas</a>
+            <Link className="button primary" href="/worship?view=all">Todas as escalas</Link>
             <a className="button" href="/worship/substitutions?view=mine">Pedir ou aceitar troca</a>
             <a className="button" href="/worship/repertoire?view=mine">Ver repertório</a>
           </div>
         </section>
 
-        <div className="worship-tabs"><a href="#my-schedules" aria-current="page">Próximas</a><Link href="/worship/repertoire?view=mine">Repertório</Link><Link href="/worship/substitutions?view=mine">Trocas</Link></div>
+        <div className="worship-tabs"><a href="#my-schedules" aria-current="page">Minhas escalas</a><Link href="/worship?view=all">Todas as escalas</Link><Link href="/worship/repertoire?view=mine">Repertório</Link><Link href="/worship/substitutions?view=mine">Trocas</Link></div>
         <section id="my-backups" className="card" style={{marginTop:16}}>
           <h2>Os meus backups</h2>
           <p className="muted small">Se não puderes servir, contacta diretamente os teus backups pela ordem de prioridade. Em Trocas, seleciona um backup e regista o pedido com a opção de abrir o WhatsApp. Depois toca em Enviar e aguarda a aceitação no Portal. O envio automático continua desativado.</p>
@@ -266,7 +314,7 @@ export default async function WorshipPage({searchParams}:{searchParams:Promise<{
         {canReviewAvailability&&<a className="button" href="#team-availability">Ver disponibilidade</a>}
       </div>
     </section>
-    <div className="worship-tabs" aria-label="Atalhos do ministério"><Link href="/worship" aria-current="page">Próximas escalas</Link><Link href="/worship/annual-calendar">Calendário anual</Link><Link href="/worship/rotacao">Rotação de grupos</Link><Link href="/worship/team">Integrantes</Link><Link href="/worship/repertoire">Músicas</Link></div>
+    <div className="worship-tabs" aria-label="Atalhos do ministério"><Link href="/worship" aria-current="page">Próximas escalas</Link><Link href="/worship?view=all">Todas as escalas</Link><Link href="/worship/annual-calendar">Calendário anual</Link><Link href="/worship/rotacao">Rotação de grupos</Link><Link href="/worship/team">Integrantes</Link><Link href="/worship/repertoire">Músicas</Link></div>
     {canReviewAvailability&&<section id="team-availability" className="card" style={{marginTop:18}}>
       <p className="eyebrow">EXCLUSIVO · ADM GERAL</p>
       <h2>Disponibilidade da equipa</h2>
